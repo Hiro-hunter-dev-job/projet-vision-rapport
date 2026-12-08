@@ -1,0 +1,125 @@
+/*
+ * Remplace, en local, les deux fonctions que claude.ai fournissait à la page :
+ *  - 'sample'    : poser une question à Claude (ici via le serveur local, /api/sample)
+ *  - 'dictation' : le micro (ici la reconnaissance vocale du navigateur, Chrome ou Edge)
+ */
+(function () {
+  'use strict';
+  const health = fetch('/api/health').then(r => r.json()).catch(() => null);
+
+  async function sample(prompt, opts) {
+    opts = opts || {};
+    const r = await fetch('/api/sample', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: String(prompt), tier: opts.modelTier || 'default' }) });
+    if (!r.ok) {
+      let j = {}; try { j = await r.json(); } catch (e) { /* pas de détail */ }
+      const err = new Error(j.error || ('Erreur ' + r.status)); err.code = j.code || (r.status === 429 ? 'rate_limited' : 'error'); throw err;
+    }
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    let text = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += dec.decode(value, { stream: true });
+      if (opts.onText) opts.onText({ text });
+    }
+    text += dec.decode();
+    return { text };
+  }
+
+  function makeDictation() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return null;
+    const subs = { partial: [], final: [], state: [], visio: [] };
+    /* Son de la visio : on mélange le micro (moi) et le son partagé (le client) en une seule piste donnée à la
+       reconnaissance vocale, et on mesure le volume de chaque source pour savoir qui a parlé. */
+    const SEUIL = 0.012;
+    let mix = null, debutPhrase = null;
+    const chromium = ((navigator.userAgentData && navigator.userAgentData.brands) || []).find(b => b.brand === 'Chromium');
+    const canVisio = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && chromium && +chromium.version >= 139);
+    function volume(an, buf) { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return Math.sqrt(s / buf.length); }
+    function quiParle(debut, fin) {
+      if (!mix) return null;
+      let client = 0, moi = 0;
+      for (const f of mix.mesures) { if (f.t < debut || f.t > fin) continue; if (f.s > SEUIL) client++; else if (f.m > SEUIL) moi++; }
+      if (client + moi < 3) return null;
+      return client >= moi ? 'autre' : 'moi';
+    }
+    function relancer() { if (want && rec) { try { rec.stop(); } catch (e) { /* relance au prochain tour */ } } }
+    function stopVisio() {
+      if (!mix) return;
+      const m = mix; mix = null; clearInterval(m.timer);
+      [m.sys, m.mic].forEach(st => st.getTracks().forEach(t => { t.onended = null; t.stop(); }));
+      m.ac.close().catch(() => {});
+      emit('visio', { on: false }); relancer();
+    }
+    async function addVisio() {
+      if (mix) return;
+      const fail = code => { const e = new Error(code); e.code = code; return e; };
+      if (!canVisio) throw fail('unsupported');
+      let sys;
+      try { sys = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 1 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, systemAudio: 'include' }); }
+      catch (e) { throw fail(e && e.name === 'NotAllowedError' ? 'cancelled' : 'error'); }
+      if (!sys.getAudioTracks().length) { sys.getTracks().forEach(t => t.stop()); throw fail('no_audio'); }
+      let mic;
+      try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } }); }
+      catch (e) { sys.getTracks().forEach(t => t.stop()); throw fail('not_granted'); }
+      const ac = new AudioContext(); await ac.resume();
+      const dest = ac.createMediaStreamDestination();
+      const branche = st => { const an = ac.createAnalyser(); an.fftSize = 1024; const src = ac.createMediaStreamSource(new MediaStream(st.getAudioTracks())); src.connect(an); src.connect(dest); return an; };
+      const anMic = branche(mic), anSys = branche(sys), buf = new Float32Array(1024), mesures = [];
+      const timer = setInterval(() => { const t = performance.now(); mesures.push({ t, m: volume(anMic, buf), s: volume(anSys, buf) }); while (mesures.length && mesures[0].t < t - 90000) mesures.shift(); }, 100);
+      mix = { ac, sys, mic, timer, mesures, track: dest.stream.getAudioTracks()[0] };
+      sys.getTracks().forEach(t => { t.onended = stopVisio; }); // l'utilisateur a cliqué sur « Arrêter le partage »
+      emit('visio', { on: true }); relancer();
+    }
+    const emit = (k, p) => subs[k].forEach(f => { try { f(p); } catch (e) { console.error(e); } });
+    let rec = null, want = false, pending = null, fails = 0, lang = 'fr-FR';
+    try { lang = localStorage.getItem('souffleur.lang') || lang; } catch (e) { /* stockage indisponible */ }
+    const settle = (ok, err) => { if (!pending) return; const p = pending; pending = null; ok ? p.res() : p.rej(err); };
+    const refuse = code => { want = false; const e = new Error(code); e.code = code; settle(false, e); };
+
+    function boot() {
+      rec = new SR(); rec.lang = lang; rec.continuous = true; rec.interimResults = true;
+      rec.onstart = () => { emit('state', { state: 'listening' }); settle(true); };
+      rec.onresult = e => {
+        fails = 0; let interim = '';
+        const t = performance.now();
+        if (debutPhrase == null) debutPhrase = t - 1500; // le premier mot arrive avec un peu de retard
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const r = e.results[i];
+          if (r.isFinal) { emit('final', { text: r[0].transcript.trim(), speaker: quiParle(debutPhrase, t) }); debutPhrase = null; } else interim += r[0].transcript;
+        }
+        if (interim) emit('partial', { text: interim });
+      };
+      rec.onerror = e => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') refuse('not_granted');
+        else if (e.error === 'audio-capture') refuse('no_microphone');
+        else if (e.error !== 'no-speech' && e.error !== 'aborted') fails++;
+      };
+      // Le navigateur coupe l'écoute tout seul après un silence : on la relance tant que le micro est voulu.
+      rec.onend = () => {
+        if (want && fails < 6) setTimeout(() => { if (!want) return emit('state', { state: 'idle' }); try { boot(); } catch (e) { refuse('error'); emit('state', { state: 'idle' }); } }, 250);
+        else { if (want) refuse('error'); emit('state', { state: 'idle' }); }
+      };
+      debutPhrase = null;
+      if (mix) rec.start(mix.track); else rec.start();
+    }
+
+    return {
+      onPartial: f => { subs.partial.push(f); }, onFinal: f => { subs.final.push(f); }, onState: f => { subs.state.push(f); },
+      start() { if (want) return Promise.resolve(); want = true; fails = 0; return new Promise((res, rej) => { pending = { res, rej }; try { boot(); } catch (e) { want = false; pending = null; rej(e); } }); },
+      stop() { want = false; try { if (rec) rec.stop(); } catch (e) { /* déjà arrêté */ } return Promise.resolve(); },
+      get lang() { return lang; },
+      setLang(l) { lang = l; try { localStorage.setItem('souffleur.lang', l); } catch (e) { /* stockage indisponible */ } relancer(); },
+      canVisio, addVisio, stopVisio, onVisio: f => { subs.visio.push(f); }, get visio() { return !!mix; }
+    };
+  }
+
+  window.claude = {
+    use: async name => {
+      if (name === 'sample') { const h = await health; return h && h.brain ? sample : null; }
+      if (name === 'dictation') return makeDictation();
+      return null;
+    }
+  };
+})();

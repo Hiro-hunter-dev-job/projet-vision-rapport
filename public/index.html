@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Souffleur</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Outil de travail calme : un bandeau velours, la transcription en grand, rien de superflu. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#140c10);--ink:light-dark(#1d1417,#f4edef);--mut:light-dark(#6c5d62,#b4a3a9);--line:light-dark(#e8dfe2,#33242b);--card:light-dark(#ffffff,#1d1318);--soft:light-dark(#f7f1f3,#21161b);--vel:light-dark(#6d1530,#4a0f22);--vel2:light-dark(#8e1d3f,#b8436a);--brass:light-dark(#8a5d12,#e3bd72);--moi:light-dark(#2e5b8a,#8db6e3);--bad:light-dark(#b3261e,#ff8a80)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+button,input,textarea,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-weight:600}
+select{min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--soft)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+button.main{background:var(--vel);border-color:var(--vel);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.wrap{max-width:900px;margin:0 auto;padding:0 max(4vw,16px)}.hide{display:none!important}.mut{color:var(--mut)}
+.empty{color:var(--mut);padding:10px 0;margin:0}.loading{color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.top{background:var(--vel);color:#fff}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding-block:14px}
+.top h1{font-size:32px;margin-right:auto}
+.top nav{display:flex;gap:4px;flex-wrap:wrap}
+.top nav a{color:#fff;text-decoration:none;padding:10px 14px;border-radius:10px;font-weight:600;opacity:.8}
+.top nav a.on{background:rgba(255,255,255,.16);opacity:1}
+.status{width:100%;font-size:13px;opacity:.85}
+
+.startbox{max-width:720px;padding-block:28px 48px}
+.startbox h2{font-size:34px;margin-bottom:6px}
+.field{margin-top:18px}.field label{display:block;font-weight:600;margin-bottom:6px}
+.go{margin-top:20px}.go button{width:100%;min-height:52px}
+
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-block:14px;border-bottom:1px solid var(--line)}
+.clock{font-weight:700;font-size:20px;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:8px;white-space:nowrap;margin-right:auto}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--bad)}.dot.off{background:var(--mut)}
+#b-mic.on{background:var(--bad);border-color:var(--bad);color:#fff}
+#b-visio.on{background:var(--moi);border-color:var(--moi);color:#fff}
+.hintline{width:100%;font-size:13px;color:var(--mut)}
+.thead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 10px}.thead h2{font-size:26px;margin-right:auto}
+.thead button{min-height:40px;font-size:14px}
+/* Toute la transcription est visible : la page grandit avec la discussion, sans boîte qui défile. */
+.tr{border:1px solid var(--line);border-radius:14px;padding:8px 14px;background:var(--card)}
+.seg{display:grid;grid-template-columns:60px 52px minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--line);align-items:baseline}.seg:last-child{border-bottom:0}
+.seg .who{min-height:32px;padding:0 6px;font-size:13px;border:0;background:none;text-align:left;color:var(--mut)}
+.seg.moi .who{color:var(--moi)}.seg.autre .who{color:var(--vel2)}
+.seg time{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}.seg.partial span{color:var(--mut);font-style:italic}
+.add{display:flex;gap:8px;margin:10px 0 48px}.add input{flex:1}
+
+.rep{padding-block:28px 56px}
+.rep .head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}.rep .head h2{font-size:34px;margin-right:auto}
+.rmsg{color:var(--bad);font-weight:600;margin:0 0 12px}
+/* Le rapport se lit comme une feuille : en-tête, l'essentiel en encadré, puis les rubriques. */
+.sheet{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:clamp(20px,4vw,44px);box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.sh{border-bottom:2px solid var(--vel);padding-bottom:16px;margin-bottom:8px}
+.kicker{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--brass)}
+.sh h2{font-size:clamp(28px,4vw,38px)}
+.meta{font-size:14px;color:var(--mut);margin-top:8px}
+.tabs{display:flex;gap:6px;margin:16px 0 0}.tabs button{min-height:36px;font-size:14px;border-radius:99px}.tabs button.on{background:var(--vel);border-color:var(--vel);color:#fff}
+.doc h3{font:700 13px/1.3 Inter,system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--vel2);margin:30px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.doc h4{font-size:16px;font-weight:700;margin:16px 0 4px}
+.doc p{margin:6px 0}.doc ul{margin:6px 0;padding-left:22px}.doc li{margin:3px 0}
+.doc>h3:first-child{margin-top:22px}
+.doc>h3:first-child+p{font-size:18px;line-height:1.5;background:var(--soft);border-left:4px solid var(--vel);border-radius:0 12px 12px 0;padding:14px 18px;margin:0}
+.tw{overflow-x:auto;margin:8px 0}
+.doc table{border-collapse:collapse;width:100%;font-size:15px}
+.doc th{text-align:left;background:var(--soft);font-size:13px;font-weight:700;color:var(--mut)}
+.doc th,.doc td{border:1px solid var(--line);padding:8px 10px;vertical-align:top}
+.doc td:first-child{font-weight:600;white-space:nowrap}
+@media print{
+  :root{color-scheme:light}
+  .top,.rep .head,.tabs,.rmsg,#v-discussion{display:none!important}
+  .rep{padding:0}.wrap{max-width:none;padding:0}
+  .sheet{border:0;box-shadow:none;padding:0;border-radius:0}
+  .doc h3{break-after:avoid}.doc tr,.doc li{break-inside:avoid}
+}
+@media(max-width:760px){.seg{grid-template-columns:52px 44px minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>Souffleur</h1>
+  <nav><a href="#discussion" id="n-discussion">Discussion</a><a href="#rapport" id="n-rapport">Rapport</a></nav>
+  <div class="status" id="status">Écrit toute la discussion en direct, la garde, puis en fait le rapport en français et en anglais.</div>
+</div></header>
+
+<main>
+<section id="v-discussion">
+  <!-- Aucune discussion en cours : on en démarre une -->
+  <div id="startbox" class="wrap startbox">
+    <h2>Nouvelle discussion</h2>
+    <p class="mut">Tout ce qui se dit s'écrit ici en direct et reste affiché, même si tu recharges la page.</p>
+    <div class="field"><label for="f-title">Titre (facultatif)</label><input id="f-title" autocomplete="off" placeholder="Par exemple : point avec Martin, 8 décembre"></div>
+    <div class="go"><button class="main" id="b-start">Démarrer l'enregistrement</button></div>
+  </div>
+
+  <!-- Une discussion existe : en cours ou arrêtée -->
+  <div id="live" class="wrap hide">
+    <div class="bar">
+      <span class="clock"><span class="dot off" id="dot"></span><span id="clock">00:00</span></span>
+      <button id="b-mic" class="hide">Activer le micro</button>
+      <button id="b-visio" class="hide">Capter aussi la voix des autres</button>
+      <select id="f-lang" class="hide" aria-label="Langue parlée pendant la discussion"><option value="fr-FR">Français</option><option value="en-US">English</option></select>
+      <button class="main" id="b-stop">Arrêter l'enregistrement</button>
+      <button id="b-resume" class="hide">Reprendre l'enregistrement</button>
+      <button class="main hide" id="b-report">Faire le rapport</button>
+      <button id="b-new">Réinitialiser</button>
+      <div class="hintline" id="micNote">Le micro marche dans Chrome ou Edge, sur Mac comme sur Windows. Ici, tape les phrases dans la case sous la transcription.</div>
+    </div>
+    <div class="thead"><h2 id="t-title">Transcription</h2><button id="b-copyt">Copier</button><button id="b-dlt">Télécharger</button></div>
+    <div class="tr" id="tr"></div>
+    <form class="add" id="addForm"><input id="addIn" placeholder="Ajouter une phrase à la main…" autocomplete="off"><button>Ajouter</button></form>
+  </div>
+</section>
+
+<section id="v-rapport" class="wrap rep hide">
+  <div class="head"><h2>Rapport</h2><button class="main" id="b-make">Faire le rapport</button><button id="b-en">Traduire en anglais</button><button id="b-print">Imprimer / PDF</button><button id="b-copy">Copier</button><button id="b-dl">Télécharger</button></div>
+  <p class="rmsg hide" id="rmsg"></p>
+  <article class="sheet">
+    <header class="sh"><p class="kicker" id="r-kicker">Rapport d'échange</p><h2 id="r-title">Discussion</h2><div id="rmeta" class="meta"></div></header>
+    <div class="tabs hide" id="tabs"><button data-l="fr" class="on">Français</button><button data-l="en">English</button></div>
+    <div class="doc" id="doc"></div>
+    <div class="doc hide" id="docEn"></div>
+  </article>
+</section>
+</main>
+
+<script src="claude-local.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return(h?h+':':'')+String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const WHO={moi:'Moi',autre:'Autre'};
+
+/* ---- État, gardé dans le navigateur pour que la discussion reste après un rechargement ---- */
+const KEY='souffleur.session';
+const S={title:'',startedAt:0,elapsed:0,segs:[],report:'',reportEn:'',running:false,t0:0,partial:'',listening:false,micWait:false,busy:false};
+let sample=null,dict=null,sid=0,tick=null;
+function save(){try{localStorage.setItem(KEY,JSON.stringify({title:S.title,startedAt:S.startedAt,elapsed:S.elapsed,segs:S.segs,report:S.report,reportEn:S.reportEn}))}catch(e){$('#status').textContent="Attention : le navigateur n'arrive plus à garder la discussion. Télécharge la transcription."}}
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');
+  if(d&&d.startedAt){S.title=String(d.title||'');S.startedAt=+d.startedAt;S.elapsed=+d.elapsed||0;S.segs=Array.isArray(d.segs)?d.segs.filter(s=>s&&typeof s.text==='string'):[];S.report=String(d.report||'');S.reportEn=String(d.reportEn||'');
+    sid=S.segs.reduce((a,s)=>Math.max(a,+s.id||0),0);S.elapsed=Math.max(S.elapsed,S.segs.length?+S.segs[S.segs.length-1].at||0:0)}}catch(e){}
+const elapsed=()=>S.running?Date.now()-S.t0:S.elapsed;
+
+/* ---- Les deux fonctions fournies par claude-local.js : Claude (rapport) et le micro ---- */
+const use=n=>(window.claude&&window.claude.use)?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null);
+use('sample').then(s=>{sample=s});
+use('dictation').then(d=>{dict=d;if(!d)return;
+  const NOTE="Le micro écrit ce qu'il entend. À savoir : la reconnaissance vocale du navigateur envoie l'audio au service de Google (Chrome) ou de Microsoft (Edge).";
+  const AIDE=" Pour avoir aussi la voix des personnes en visio (indispensable avec un casque), clique sur « Capter aussi la voix des autres », choisis l'onglet de la visio ou l'écran entier, et coche « Partager aussi l'audio ».";
+  const base=()=>NOTE+(d.canVisio?AIDE:'');
+  d.onPartial(({text})=>{S.partial=text||'';renderTr()});
+  d.onFinal(({text,speaker})=>{S.partial='';hear(text||'',speaker)});
+  d.onState(({state})=>{S.listening=state==='listening';if(S.listening)S.micWait=false;micUI()});
+  $('#b-mic').classList.remove('hide');$('#micNote').textContent=base();
+  const sel=$('#f-lang');sel.value=d.lang||'fr-FR';sel.classList.remove('hide');sel.addEventListener('change',()=>d.setLang(sel.value));
+  if(d.canVisio){const bv=$('#b-visio');bv.classList.remove('hide');
+    d.onVisio(({on})=>{bv.classList.toggle('on',on);bv.textContent=on?'Voix des autres captée : arrêter':'Capter aussi la voix des autres';
+      $('#micNote').textContent=on?"Souffleur entend ton micro et le son de la visio : toute la discussion s'écrit, avec « Moi » pour ton micro et « Autre » pour la visio.":base()});
+    bv.addEventListener('click',async()=>{if(d.visio){d.stopVisio();return}
+      try{await d.addVisio();if(S.running&&!S.listening)micStart()}
+      catch(e){const c=e&&e.code;$('#micNote').textContent=c==='no_audio'?"Aucun son partagé : recommence et coche « Partager aussi l'audio » dans la fenêtre du navigateur.":c==='cancelled'?'Partage annulé.'+AIDE:c==='not_granted'?'Micro refusé : autorise-le dans le navigateur puis recommence.':'La captation du son de la visio a échoué : réessaie.'}})}
+  render();if(S.running&&!S.listening)micStart()});
+
+/* ---- Micro ---- */
+/* Le navigateur n'accepte qu'une écoute à la fois : si un autre onglet écoute déjà, celui-ci attend sans rien dire. On le signale. */
+const bc=('BroadcastChannel' in window)?new BroadcastChannel('souffleur'):null;
+const OCCUPE="Le micro ne démarre pas : un autre onglet Souffleur écoute déjà. Ferme cet autre onglet (ou coupes-y le micro) et celui-ci démarrera tout seul.";
+if(bc)bc.onmessage=e=>{if(e.data==='qui-ecoute'&&S.listening)bc.postMessage('j-ecoute');if(e.data==='j-ecoute'&&S.micWait)$('#micNote').textContent=OCCUPE};
+let micTimer=null;
+function micStart(){if(!dict||S.micWait)return;S.micWait=true;micUI();
+  if(bc)bc.postMessage('qui-ecoute');
+  clearTimeout(micTimer);micTimer=setTimeout(()=>{if(S.micWait&&!S.listening&&$('#micNote').textContent!==OCCUPE)$('#micNote').textContent="Le micro tarde à démarrer. Le plus souvent, un autre onglet ou une autre fenêtre du navigateur utilise déjà la reconnaissance vocale : ferme-le, celui-ci démarrera tout seul. En attendant, tu peux taper les phrases sous la transcription."},8000);
+  const p=dict.start();if(p&&p.then)p.then(()=>{S.micWait=false;micUI()},e=>{S.micWait=false;micUI();const c=String((e&&(e.code||e.message))||e);
+    $('#micNote').textContent=c.includes('not_granted')?'Micro refusé : autorise-le dans le navigateur, ou tape les phrases sous la transcription.':c.includes('no_microphone')?'Aucun micro détecté : branche-en un, ou tape les phrases sous la transcription.':"Le micro ne s'est pas lancé : réessaie avec le bouton."})}
+function micUI(){const b=$('#b-mic');b.classList.toggle('on',S.listening);b.textContent=S.listening?'Micro actif : couper':S.micWait?'Micro : démarrage…':'Activer le micro'}
+$('#b-mic').addEventListener('click',()=>{if(!dict)return;if(S.listening||S.micWait){S.micWait=false;dict.stop().catch(()=>{});micUI()}else micStart()});
+
+/* ---- Démarrer, arrêter, reprendre, recommencer ---- */
+function run(){S.running=true;S.t0=Date.now()-S.elapsed;clearInterval(tick);
+  tick=setInterval(()=>{S.elapsed=Date.now()-S.t0;$('#clock').textContent=fmt(S.elapsed)},500);render();if(dict)micStart()}
+function stop(){if(S.running){S.elapsed=Date.now()-S.t0;S.running=false}clearInterval(tick);S.partial='';S.micWait=false;
+  if(dict){dict.stop().catch(()=>{});if(dict.stopVisio)dict.stopVisio()}save();render()}
+$('#b-start').addEventListener('click',()=>{S.title=$('#f-title').value.trim();S.startedAt=Date.now();S.elapsed=0;S.segs=[];S.report='';S.reportEn='';sid=0;save();run()});
+$('#b-stop').addEventListener('click',stop);
+$('#b-resume').addEventListener('click',run);
+// « Réinitialiser » efface la transcription et le rapport : il faut cliquer deux fois, sans fenêtre de confirmation.
+let armed=null;
+function disarm(){clearTimeout(armed);armed=null;const b=$('#b-new');b.classList.remove('danger');b.textContent='Réinitialiser'}
+$('#b-new').addEventListener('click',()=>{const b=$('#b-new');
+  if(!armed){b.classList.add('danger');b.textContent='Cliquer encore pour tout effacer';armed=setTimeout(disarm,5000);return}
+  disarm();stop();try{localStorage.removeItem(KEY)}catch(e){}
+  Object.assign(S,{title:'',startedAt:0,elapsed:0,segs:[],report:'',reportEn:''});sid=0;
+  $('#f-title').value='';render();renderReport()});
+
+/* ---- Transcription ---- */
+function hear(text,speaker){text=String(text).trim();if(!text||!S.running)return;
+  S.segs.push({id:++sid,sp:WHO[speaker]?speaker:null,text,at:elapsed()});save();renderTr()}
+$('#addForm').addEventListener('submit',e=>{e.preventDefault();hear($('#addIn').value);$('#addIn').value=''});
+function renderTr(){const box=$('#tr'),de=document.documentElement,follow=innerHeight+scrollY>=de.scrollHeight-80;
+  let h=S.segs.map(s=>`<div class="seg ${s.sp||''}"><button class="who" data-who="${s.id}" title="Changer qui parle">${WHO[s.sp]||'—'}</button><time>${fmt(s.at)}</time><span>${esc(s.text)}</span></div>`).join('');
+  if(S.partial)h+=`<div class="seg partial"><span class="who">…</span><time>…</time><span>${esc(S.partial)}</span></div>`;
+  box.innerHTML=h||`<p class="empty">${S.running?'Les phrases apparaissent ici dès que quelqu\'un parle.':'Aucune phrase.'}</p>`;
+  /* On suit la dernière phrase seulement si on était déjà en bas de page : remonter pour relire ne fait pas sauter l'écran. */
+  if(follow&&S.running&&location.hash!=='#rapport')scrollTo(0,de.scrollHeight)}
+// Toucher l'étiquette change qui parle : — puis Moi, puis Autre.
+$('#tr').addEventListener('click',e=>{const b=e.target.closest('[data-who]');if(!b)return;const s=S.segs.find(x=>x.id===+b.dataset.who);if(!s)return;
+  s.sp=s.sp==='moi'?'autre':s.sp==='autre'?null:'moi';save();renderTr()});
+const asText=()=>S.segs.map(s=>`[${fmt(s.at)}] ${WHO[s.sp]?WHO[s.sp]+' : ':''}${s.text}`).join('\n');
+const headLine=()=>`${S.title||'Discussion'} · ${new Date(S.startedAt).toLocaleDateString('fr-FR')} ${new Date(S.startedAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} · durée ${fmt(elapsed())} · ${S.segs.length} phrase${S.segs.length>1?'s':''}`;
+
+function render(){const has=!!S.startedAt;
+  $('#startbox').classList.toggle('hide',has);$('#live').classList.toggle('hide',!has);
+  $('#dot').classList.toggle('off',!S.running);$('#clock').textContent=fmt(elapsed());
+  $('#b-stop').classList.toggle('hide',!S.running);$('#addForm').classList.toggle('hide',!S.running);
+  ['#b-resume','#b-report'].forEach(q=>$(q).classList.toggle('hide',S.running));
+  $('#b-mic').classList.toggle('hide',!dict||!S.running);$('#f-lang').classList.toggle('hide',!dict||!S.running);
+  $('#b-visio').classList.toggle('hide',!dict||!dict.canVisio||!S.running);$('#micNote').classList.toggle('hide',!S.running);
+  $('#t-title').textContent=S.title||'Transcription';
+  $('#status').textContent=!has?"Écrit toute la discussion en direct, la garde, puis en fait le rapport en français et en anglais.":S.running?'Enregistrement en cours'+(S.title?' : '+S.title:''):'Enregistrement arrêté'+(S.title?' : '+S.title:'')+'. La transcription reste ici tant que tu ne cliques pas sur « Réinitialiser ».';
+  micUI();renderTr()}
+
+/* ---- Copier, télécharger ---- */
+function flash(b,t){const o=b.dataset.o||(b.dataset.o=b.textContent);b.textContent=t;setTimeout(()=>{b.textContent=o},1600)}
+function copyBtn(sel,get){$(sel).addEventListener('click',e=>{const b=e.currentTarget,txt=get();if(!txt)return flash(b,'Rien à copier');navigator.clipboard.writeText(txt).then(()=>flash(b,'Copié'),()=>flash(b,'Copie impossible'))})}
+function dlBtn(sel,name,get){$(sel).addEventListener('click',e=>{const txt=get();if(!txt)return flash(e.currentTarget,'Rien à télécharger');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+txt],{type:'text/plain;charset=utf-8'}));
+  a.download=name()+'.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)})}
+const fileBase=k=>(k+'-'+(S.title||'discussion')+'-'+new Date(S.startedAt||Date.now()).toISOString().slice(0,10)).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const transcriptFile=()=>S.segs.length?headLine()+'\n\n'+asText():'';
+const reportFile=()=>S.report?headLine()+'\n\n'+S.report+(S.reportEn?'\n\n\n# English version\n\n'+S.reportEn:''):'';
+copyBtn('#b-copyt',transcriptFile);dlBtn('#b-dlt',()=>fileBase('transcription'),transcriptFile);
+copyBtn('#b-copy',reportFile);dlBtn('#b-dl',()=>fileBase('rapport'),reportFile);
+
+/* ---- Rapport et traduction, seulement quand on les demande ---- */
+// Petit Markdown : titres, puces, gras et tableaux (le tableau sert aux actions à faire).
+const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+function md(t){const out=[];let list=[],table=[];
+  const flush=()=>{
+    if(list.length){out.push('<ul>'+list.map(x=>'<li>'+x+'</li>').join('')+'</ul>');list=[]}
+    if(table.length){const rows=table.filter(r=>!r.every(c=>/^:?-{2,}:?$/.test(c)||c===''));
+      if(rows.length){const[h,...b]=rows;out.push('<div class="tw"><table><thead><tr>'+h.map(c=>'<th>'+inline(c)+'</th>').join('')+'</tr></thead><tbody>'+b.map(r=>'<tr>'+r.map(c=>'<td>'+inline(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>')}
+      table=[]}};
+  for(const raw of String(t).split('\n')){const l=raw.trim();let m;
+    if(l.startsWith('|')){if(list.length)flush();table.push(l.replace(/^\||\|$/g,'').split('|').map(c=>c.trim()));continue}
+    if((m=l.match(/^[-•*]\s+(.*)$/))){if(table.length)flush();list.push(inline(m[1]));continue}
+    flush();if(!l)continue;
+    if((m=l.match(/^(#{1,6})\s+(.*)$/))){const tag=m[1].length===1?'h2':m[1].length===2?'h3':'h4';out.push('<'+tag+'>'+inline(m[2])+'</'+tag+'>')}
+    else out.push('<p>'+inline(l)+'</p>')}
+  flush();return out.join('')}
+async function ask(prompt,onText){
+  if(!sample)throw new Error("Claude est indisponible : vérifie que Claude Code est installé et connecté sur cet ordinateur, puis relance Souffleur.");
+  try{const r=await sample(prompt,{modelTier:'default',cache:false,onText:({text})=>onText(text||'')});onText(r.text||'');return r.text||''}
+  catch(e){const c=e&&e.code;throw new Error(c==='rate_limited'?'Trop de demandes : attends une minute et recommence.':c==='not_granted'?'Accès à Claude refusé : reconnecte Claude Code (claude, puis /login).':'Erreur : '+((e&&e.message)||e))}}
+S.view='fr';S.translating=false;
+function metaLine(en){const d=new Date(S.startedAt),loc=en?'en-GB':'fr-FR',n=S.segs.length;
+  return d.toLocaleDateString(loc,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(en?' at ':' à ')+d.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit'})
+    +' · '+(en?'duration ':'durée ')+fmt(elapsed())+' · '+n+(en?(n>1?' lines':' line')+' transcribed':(n>1?' phrases transcrites':' phrase transcrite'))}
+function setMsg(t){$('#rmsg').textContent=t||'';$('#rmsg').classList.toggle('hide',!t)}
+function renderReport(msg){
+  if(!S.reportEn&&!S.translating)S.view='fr';
+  const en=S.view==='en';
+  $('#r-kicker').textContent=en?'Meeting report':"Rapport d'échange";
+  $('#r-title').textContent=S.title||'Discussion';
+  $('#rmeta').textContent=S.startedAt?metaLine(en):'';
+  $('#tabs').classList.toggle('hide',!S.reportEn&&!S.translating);
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.l===S.view));
+  $('#doc').classList.toggle('hide',en);$('#docEn').classList.toggle('hide',!en);
+  $('#doc').innerHTML=msg?`<p class="loading">${esc(msg)}</p>`:S.report?md(S.report):`<p class="empty">${S.segs.length?'Clique sur « Faire le rapport » pour résumer la discussion.':"Il n'y a pas encore de discussion à résumer."}</p>`;
+  if(!S.translating)$('#docEn').innerHTML=S.reportEn?md(S.reportEn):'';
+  $('#b-make').textContent=S.report?'Refaire le rapport':'Faire le rapport';$('#b-make').disabled=S.busy||!S.segs.length;
+  $('#b-en').textContent=S.reportEn?'Refaire la traduction':'Traduire en anglais';$('#b-en').disabled=S.busy||!S.report;
+  $('#b-print').disabled=S.busy||!S.report}
+async function makeReport(){if(S.busy||!S.segs.length)return;S.busy=true;S.view='fr';setMsg('');renderReport('Rédaction du rapport…');
+  const lines=S.segs.map(s=>'('+fmt(s.at)+') '+(WHO[s.sp]?'['+WHO[s.sp]+'] ':'')+s.text).join('\n');
+  try{const t=await ask(`Tu rédiges le rapport d'un échange à partir de sa transcription automatique. Le rapport sera lu par quelqu'un qui n'a pas assisté à l'échange : il doit comprendre l'essentiel en trente secondes et savoir quoi faire ensuite.
+
+Règles :
+- La reconnaissance vocale fait des erreurs de mots : corrige celles qui sont évidentes, sans rien inventer.
+- Ne rapporte que ce qui a été dit. N'ajoute ni conseil ni interprétation.
+- [Moi] = l'utilisateur, [Autre] = son ou ses interlocuteurs, une ligne sans étiquette = personne non identifiée. N'écris jamais ces étiquettes entre crochets : nomme les personnes par leur nom s'il a été prononcé, sinon dis « l'utilisateur » et « l'interlocuteur ».
+- Phrases courtes, mots simples, pas de formule creuse.
+- Pas de titre principal, pas de phrase d'introduction ni de conclusion.
+
+Titre de l'échange : ${S.title||'non précisé'}
+
+Écris en français, en Markdown, avec exactement ces rubriques, dans cet ordre :
+## En bref
+Un seul paragraphe de 2 à 4 phrases : le sujet, ce qui est acquis, ce qui reste ouvert.
+## Participants
+Une puce par personne identifiée, avec son rôle s'il a été dit. Si personne n'est identifiable, écris « Non identifiés ».
+## Décisions
+Une puce par décision réellement prise. S'il n'y en a pas, écris « Aucune décision prise ».
+## Actions à faire
+Un tableau Markdown à trois colonnes : | Qui | Quoi | Pour quand |. Une ligne par action. Écris « à préciser » quand le responsable ou la date n'a pas été dit. S'il n'y a aucune action, écris « Aucune action » à la place du tableau.
+## Points abordés
+Regroupe par thème : un sous-titre « ### Thème » puis 1 à 4 puces qui disent ce qui a été dit.
+## Questions en suspens
+Une puce par question restée sans réponse. S'il n'y en a pas, écris « Aucune ».
+## À vérifier
+Les passages où la transcription est douteuse, coupée ou incompréhensible, avec l'heure entre parenthèses. S'il n'y en a pas, n'écris pas cette rubrique.
+
+Transcription (heure entre parenthèses) :
+${lines}`,t=>{$('#doc').innerHTML=t?md(t):'<p class="loading">Rédaction du rapport…</p>'});
+    S.report=t;S.reportEn='';save();S.busy=false;renderReport()}
+  catch(e){S.busy=false;renderReport();setMsg(e.message)}}
+async function translate(){if(S.busy||!S.report)return;S.busy=true;S.translating=true;S.view='en';setMsg('');renderReport();
+  $('#docEn').innerHTML='<p class="loading">Traduction en anglais…</p>';
+  try{const t=await ask(`Traduis ce rapport en anglais, fidèlement et en entier. Garde exactement la même mise en forme Markdown : mêmes rubriques, mêmes puces, même tableau. Traduis aussi les titres et les en-têtes du tableau. Réponds uniquement par la traduction.\n\n${S.report}`,t=>{if(t)$('#docEn').innerHTML=md(t)});
+    S.reportEn=t;save();S.translating=false;S.busy=false;renderReport()}
+  catch(e){S.translating=false;S.busy=false;S.view=S.reportEn?'en':'fr';renderReport();setMsg(e.message)}}
+$('#b-make').addEventListener('click',makeReport);
+$('#b-en').addEventListener('click',translate);
+$('#b-report').addEventListener('click',()=>{location.hash='rapport';if(!S.report)makeReport()});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;S.view=b.dataset.l;renderReport()});
+// L'impression sort la feuille affichée (français ou anglais) : « Enregistrer au format PDF » dans la fenêtre du navigateur.
+$('#b-print').addEventListener('click',()=>window.print());
+
+/* ---- Navigation ---- */
+function route(){const v=location.hash==='#rapport'?'rapport':'discussion';
+  ['discussion','rapport'].forEach(x=>{$('#v-'+x).classList.toggle('hide',x!==v);$('#n-'+x).classList.toggle('on',x===v)});
+  if(v==='rapport')renderReport();window.scrollTo(0,0)}
+addEventListener('hashchange',route);
+// Ne pas perdre une phrase en cours si on ferme l'onglet pendant l'enregistrement.
+addEventListener('pagehide',()=>{if(S.running){S.elapsed=Date.now()-S.t0;save()}});
+render();route();
+}
+</script>
+</body>
+</html>

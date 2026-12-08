@@ -1,0 +1,14 @@
+{
+  "name": "souffleur",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Copilote de réunion client en direct, en local sur Mac et Windows.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
