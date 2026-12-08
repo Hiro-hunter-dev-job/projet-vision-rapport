@@ -4,6 +4,11 @@
 
 Version locale, pour Mac et Windows, partie de l'artefact « Souffleur » de claude.ai puis simplifiée : plus de préparation commerciale, plus de réponses soufflées.
 
+## Documentation
+
+- [Guide pour tout le monde](docs/GUIDE-UTILISATEUR.md) : à quoi sert Souffleur et comment s'en servir, pas à pas.
+- [Documentation technique](docs/DOCUMENTATION-TECHNIQUE.md) : arborescence, architecture, serveur, micro, données, tests, limites.
+
 ## Ce qu'il faut sur l'ordinateur
 
 1. **Node.js** 18 ou plus récent : https://nodejs.org

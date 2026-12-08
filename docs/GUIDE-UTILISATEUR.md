@@ -1,0 +1,172 @@
+# Souffleur : le guide pour tout le monde
+
+Ce guide explique à quoi sert Souffleur et comment s'en servir, sans vocabulaire technique. Pour le fonctionnement interne, voir la [documentation technique](DOCUMENTATION-TECHNIQUE.md).
+
+## 1. À quoi sert Souffleur
+
+Souffleur est un preneur de notes automatique pour tes réunions et tes appels. Il fait trois choses :
+
+1. **Il écrit ce qui se dit**, phrase après phrase, pendant que les gens parlent.
+2. **Il garde ce texte** à l'écran, même si tu fermes la page par erreur.
+3. **Il rédige un rapport** de la discussion quand tu le demandes, puis le traduit en anglais si tu le veux.
+
+Il n'enregistre pas le son. Il ne garde que le texte.
+
+## 2. Ce qu'il te faut
+
+| Il faut | Pourquoi |
+| --- | --- |
+| Un ordinateur Windows ou Mac | Souffleur tourne sur ton ordinateur, pas sur un site internet |
+| Le navigateur Chrome (ou Edge) | C'est lui qui transforme la voix en texte |
+| Un micro | Celui de l'ordinateur suffit |
+| Une connexion internet | Pour la reconnaissance de la voix et pour le rapport |
+| Node.js | Le petit moteur qui fait tourner Souffleur |
+| Claude Code, avec un compte Claude | C'est lui qui rédige le rapport et la traduction |
+
+## 3. Installer (une seule fois)
+
+1. **Installe Node.js** : va sur https://nodejs.org, télécharge la version proposée et installe-la comme n'importe quel logiciel.
+2. **Installe Claude Code et connecte-toi** : suis la page officielle https://claude.com/claude-code. Une fois installé, ouvre un terminal, tape `claude`, puis `/login`, et connecte-toi avec ton compte Claude.
+3. **Récupère le dossier de Souffleur** et pose-le où tu veux, par exemple sur le Bureau.
+4. **Sur Mac seulement, si le double-clic est refusé** : ouvre le Terminal dans le dossier et tape `chmod +x Souffleur.command`. Si le Mac refuse encore, fais un clic droit sur le fichier puis « Ouvrir ».
+
+## 4. Lancer Souffleur
+
+- **Sur Windows** : double-clique sur `Souffleur.bat`.
+- **Sur Mac** : double-clique sur `Souffleur.command`.
+
+Une fenêtre noire s'ouvre : c'est le moteur de Souffleur. Laisse-la ouverte. La page de Souffleur s'ouvre ensuite toute seule dans ton navigateur, à l'adresse http://127.0.0.1:4173/.
+
+Si la page s'ouvre dans un autre navigateur que Chrome ou Edge, copie cette adresse et colle-la dans Chrome.
+
+Pour arrêter Souffleur, ferme la fenêtre noire.
+
+## 5. Se servir de Souffleur, pas à pas
+
+### Étape 1 : démarrer
+
+Sur l'écran « Nouvelle discussion » :
+
+1. Écris un titre si tu veux, par exemple « Point avec Martin ». Ce n'est pas obligatoire.
+2. Clique sur **« Démarrer l'enregistrement »**.
+
+La première fois, Chrome demande l'autorisation d'utiliser le micro : réponds « Autoriser ».
+
+### Étape 2 : pendant la discussion
+
+- Le bouton du micro indique **« Micro actif »** et le chrono tourne.
+- Chaque phrase s'ajoute à la **transcription**, avec l'heure à laquelle elle a été dite. La phrase en cours s'affiche en gris pendant qu'elle est prononcée.
+- La page descend toute seule pour suivre la dernière phrase. Si tu remontes pour relire, elle ne bouge plus.
+- Tu peux **ajouter une phrase à la main** dans la case sous la transcription.
+- Si la discussion est en anglais, choisis **English** dans la petite liste à côté du micro.
+
+### Étape 3 : arrêter
+
+Clique sur **« Arrêter l'enregistrement »**. Le micro se coupe et la transcription reste affichée. Tu peux reprendre plus tard avec **« Reprendre l'enregistrement »**.
+
+### Étape 4 : faire le rapport
+
+1. Clique sur **« Faire le rapport »**. Il arrive en quelques secondes.
+2. Clique sur **« Traduire en anglais »** si tu veux la version anglaise. Deux onglets, Français et English, permettent de passer de l'une à l'autre.
+
+Rien n'est rédigé tant que tu n'as pas cliqué : c'est toujours à ta demande.
+
+### Étape 5 : garder ou partager
+
+| Bouton | Ce qu'il fait |
+| --- | --- |
+| Copier | Met le texte dans le presse-papiers, pour le coller dans un e-mail |
+| Télécharger | Enregistre un fichier texte sur ton ordinateur |
+| Imprimer / PDF | Ouvre la fenêtre d'impression ; choisis « Enregistrer au format PDF » pour obtenir un PDF |
+
+Les boutons « Copier » et « Télécharger » existent pour la transcription et pour le rapport.
+
+## 6. Ce que contient le rapport
+
+Le rapport est écrit pour quelqu'un qui n'était pas là. Il suit toujours le même ordre :
+
+1. **En bref** : l'essentiel en quelques phrases.
+2. **Participants** : les personnes dont le nom a été prononcé.
+3. **Décisions** : ce qui a été décidé.
+4. **Actions à faire** : un tableau « Qui, Quoi, Pour quand ».
+5. **Points abordés** : les sujets, regroupés par thème.
+6. **Questions en suspens** : ce qui est resté sans réponse.
+7. **À vérifier** : les passages mal entendus. Cette partie n'apparaît que s'il y en a.
+
+Le rapport ne rapporte que ce qui a été dit. Quand une information manque, il écrit « à préciser » au lieu d'inventer.
+
+## 7. Capter la voix des personnes à distance
+
+Par défaut, Souffleur n'entend que ton micro. Si tu es en visio avec un casque, il n'entend donc pas les autres.
+
+Pour avoir toute la conversation :
+
+1. Ouvre ta visio, de préférence dans un onglet de Chrome.
+2. Dans Souffleur, démarre l'enregistrement.
+3. Clique sur **« Capter aussi la voix des autres »**.
+4. Dans la fenêtre de Chrome, choisis l'onglet de la visio (ou l'écran entier) et **coche « Partager aussi l'audio »**.
+
+Sans cette case cochée, Souffleur ne reçoit aucun son et te demande de recommencer.
+
+## 8. Savoir qui parle
+
+À gauche de chaque phrase, une petite étiquette indique qui a parlé :
+
+| Étiquette | Signification |
+| --- | --- |
+| Moi | Le son venait de ton micro |
+| Autre | Le son venait de la visio |
+| — | Souffleur ne sait pas |
+
+Souffleur ne reconnaît pas les voix. Il regarde seulement d'où vient le son, et seulement quand « Capter aussi la voix des autres » est activé. Sans ce bouton, toutes les lignes portent un tiret.
+
+Pour corriger, touche l'étiquette : elle passe de « — » à « Moi », puis « Autre ».
+
+Toutes les personnes à distance sont étiquetées « Autre », sans distinction entre elles.
+
+## 9. Tout effacer
+
+Le bouton **« Réinitialiser »** efface la transcription, le rapport, la traduction et le titre, et te ramène à l'écran de départ.
+
+Comme c'est définitif, il faut cliquer deux fois : au premier clic, le bouton devient rouge et affiche « Cliquer encore pour tout effacer ». Si tu ne recliques pas dans les 5 secondes, rien n'est effacé.
+
+Pense à télécharger ce que tu veux garder avant de réinitialiser.
+
+## 10. Confidentialité : où vont tes paroles
+
+| Quoi | Où ça va |
+| --- | --- |
+| Le son du micro et de la visio | Chez Google (avec Chrome) ou Microsoft (avec Edge), qui le transforment en texte |
+| Le texte de la discussion | Il reste dans ton navigateur, sur ton ordinateur |
+| Le texte, au moment du rapport ou de la traduction | Chez Anthropic, l'éditeur de Claude, qui rédige le rapport |
+| Le son lui-même | Il n'est enregistré nulle part par Souffleur |
+
+À retenir :
+
+- **Le micro écrit tout ce qu'il entend**, y compris les conversations voisines dans la pièce.
+- **Pour un échange très confidentiel**, coupe le micro et tape les phrases à la main : rien ne part alors chez Google ou Microsoft.
+- **Enregistrer quelqu'un sans son accord est interdit en France** (article 226-1 du Code pénal). Souffleur ne te le demande pas, mais prévenir les personnes reste ta responsabilité.
+
+## 11. Problèmes fréquents
+
+| Ce que tu vois | Ce qu'il faut faire |
+| --- | --- |
+| « Micro : démarrage… » qui dure | Un autre onglet Souffleur utilise déjà le micro. Ferme-le : celui-ci démarrera tout seul |
+| Aucune phrase ne s'écrit | Vérifie que l'enregistrement est démarré, que le bouton indique « Micro actif » et que tu es dans Chrome ou Edge |
+| Il manque la voix des autres | Utilise « Capter aussi la voix des autres » (chapitre 7) |
+| « Aucun son partagé » | Recommence le partage en cochant « Partager aussi l'audio » |
+| « Micro refusé » | Clique sur le cadenas à gauche de l'adresse, dans Chrome, et autorise le micro |
+| « Claude est indisponible » | Claude Code n'est pas installé ou pas connecté : ouvre un terminal, tape `claude` puis `/login`, et relance Souffleur |
+| « Trop de demandes » | Attends une minute et recommence |
+| La page ne s'ouvre pas | Vérifie que la fenêtre noire est toujours ouverte, puis va sur http://127.0.0.1:4173/ |
+| Des mots sont mal écrits | C'est normal : la reconnaissance vocale se trompe parfois. Le rapport corrige les erreurs évidentes et signale les passages douteux |
+| J'ai rechargé la page | Rien n'est perdu : la discussion est toujours là. Clique sur « Reprendre l'enregistrement » |
+
+## 12. Petit lexique
+
+- **Transcription** : le texte de ce qui a été dit, mot pour mot.
+- **Rapport** : le résumé organisé de la discussion.
+- **Onglet** : une page ouverte dans le navigateur.
+- **Visio** : un appel vidéo (Meet, Teams, Zoom…).
+- **Fenêtre noire** : le terminal, qui fait tourner Souffleur tant qu'il est ouvert.
+- **Claude** : l'intelligence artificielle d'Anthropic qui rédige le rapport.
