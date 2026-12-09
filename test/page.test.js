@@ -103,6 +103,32 @@ test('micro refusé en cours de route : alerte et arrêt', { skip }, async () =>
   await p.close();
 });
 
+test('mode haut-parleur : micro ouvert sans réduction du bruit, choix retenu', { skip }, async () => {
+  const p = await fresh();
+  await start(p);
+  assert.ok(!(await hidden(p, '#b-hp')), 'le bouton doit être proposé dans Chrome et Edge récents');
+  assert.strictEqual(await p.eval('__sr.piste'), null);
+  const piste = `(() => { const t = __sr.piste; if (!t) return null; const s = t.getSettings(); return { kind: t.kind, etat: t.readyState, bruit: s.noiseSuppression, echo: s.echoCancellation, volume: s.autoGainControl } })()`;
+  const ACTIF = `document.querySelector('#b-hp').classList.contains('on') && __sr.piste && __sr.piste.readyState === 'live' && ${MICRO_ACTIF}`;
+  await p.click('#b-hp');
+  await p.until(ACTIF);
+  assert.deepStrictEqual(await p.eval(piste), { kind: 'audio', etat: 'live', bruit: false, echo: false, volume: true });
+  assert.strictEqual(await p.text('#b-hp'), 'Mode haut-parleur activé : arrêter');
+  assert.match(await p.text('#micNote'), /^Mode haut-parleur/);
+  await p.eval(`__sr.dire('voix du téléphone')`);
+  assert.deepStrictEqual(await rows(p), ['— | voix du téléphone']);
+  // À l'arrêt le micro est rendu ; à la reprise le mode revient tout seul.
+  await p.click('#b-stop');
+  assert.strictEqual(await p.eval(`__sr.piste.readyState`), 'ended');
+  await p.click('#b-resume');
+  await p.until(ACTIF);
+  // Un second clic revient au micro ordinaire du navigateur et oublie le choix.
+  await p.click('#b-hp');
+  await p.until(`!document.querySelector('#b-hp').classList.contains('on') && __sr.piste === null && ${MICRO_ACTIF}`);
+  assert.strictEqual(await p.eval(`localStorage.getItem('souffleur.hp')`), null);
+  await p.close();
+});
+
 test('corriger une phrase, la supprimer, dire qui a parlé', { skip }, async () => {
   const p = await fresh();
   await start(p);

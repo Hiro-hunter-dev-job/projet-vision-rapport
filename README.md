@@ -30,10 +30,11 @@ Changer de port : `PORT=5000 npm start` (Mac) ou `set PORT=5000 && npm start` (W
 1. **Nouvelle discussion** : un titre si tu veux, puis « Démarrer l'enregistrement ».
 2. **Pendant la discussion** : chaque phrase s'écrit dans la transcription, qui s'affiche en entier. On peut aussi taper une phrase à la main.
 3. **Voix des autres en visio** : cliquer sur « Capter aussi la voix des autres », choisir l'onglet de la visio (ou l'écran entier) et cocher « Partager aussi l'audio ». Indispensable avec un casque. Les phrases sont alors étiquetées « Moi » (micro) ou « Autre » (visio).
-4. **Dire qui parle** : toucher l'étiquette d'une ligne (—, Moi, Autre). Pour nommer les personnes à distance, écrire leurs prénoms dans « Personnes à distance » : avec un seul prénom, les lignes « Autre » le prennent ; avec plusieurs, ils s'ajoutent aux choix de l'étiquette.
-5. **Corriger une phrase** : le crayon au bout de la ligne permet de réécrire le texte ou de supprimer la phrase.
-6. **À la fin** : « Arrêter l'enregistrement », puis « Faire le rapport », puis « Traduire en anglais ». Rien n'est envoyé à Claude avant ces deux clics.
-7. **Garder** : « Copier » ou « Télécharger » la transcription et le rapport (fichiers texte), ou « Imprimer / PDF » pour le rapport mis en page (choisir « Enregistrer au format PDF » dans la fenêtre du navigateur ; c'est la langue affichée qui sort).
+4. **Voix qui sort d'un téléphone ou d'une enceinte** : cliquer sur « Mode haut-parleur ». Le micro écoute alors sans réduction du bruit, qui efface d'ordinaire ce genre de voix. Le choix est retenu pour les enregistrements suivants. Chrome ou Edge 139 ou plus récent.
+5. **Dire qui parle** : toucher l'étiquette d'une ligne (—, Moi, Autre). Pour nommer les personnes à distance, écrire leurs prénoms dans « Personnes à distance » : avec un seul prénom, les lignes « Autre » le prennent ; avec plusieurs, ils s'ajoutent aux choix de l'étiquette.
+6. **Corriger une phrase** : le crayon au bout de la ligne permet de réécrire le texte ou de supprimer la phrase.
+7. **À la fin** : « Arrêter l'enregistrement », puis « Faire le rapport », puis « Traduire en anglais ». Rien n'est envoyé à Claude avant ces deux clics.
+8. **Garder** : « Copier » ou « Télécharger » la transcription et le rapport (fichiers texte), ou « Imprimer / PDF » pour le rapport mis en page (choisir « Enregistrer au format PDF » dans la fenêtre du navigateur ; c'est la langue affichée qui sort).
 
 Le rapport contient, dans cet ordre : En bref, Participants, Décisions, Actions à faire (tableau Qui / Quoi / Pour quand), Points abordés par thème, Questions en suspens, et À vérifier quand un passage de la transcription est douteux. Les onglets Français / English passent d'une langue à l'autre.
 
@@ -74,4 +75,5 @@ La discussion reste affichée, même après un rechargement de la page ou un red
 - Le partage du son d'une visio demande Chrome 139 ou plus récent ; sur Mac, le son d'un onglet se partage, celui d'une application (Zoom, Teams) pas toujours.
 - Quand deux personnes parlent en même temps, la phrase va à celle dont le son domine.
 - L'application ne reconnaît pas les voix : entre plusieurs personnes à distance, c'est à toi d'attribuer les phrases.
+- Le mode haut-parleur ouvre bien le micro sans réduction du bruit (testé), mais son effet réel sur une voix de téléphone n'a pas été mesuré.
 - Jamais essayé en conditions réelles : le partage du son d'une vraie visio, le Mac, et une vraie réunion d'une heure au micro (voir le chapitre 9 de la documentation technique).

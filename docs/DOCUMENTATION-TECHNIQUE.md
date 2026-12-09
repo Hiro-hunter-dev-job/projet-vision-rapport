@@ -236,6 +236,7 @@ Enveloppe `SpeechRecognition` (ou `webkitSpeechRecognition`), avec `continuous` 
 | `onPartial`, `onFinal`, `onState` | Texte provisoire, phrase finale `{ text, speaker }`, état `listening`, `retrying` ou `idle` |
 | `setLang(code)`, `lang` | Langue de reconnaissance |
 | `canVisio`, `addVisio()`, `stopVisio()`, `onVisio`, `visio` | Captation du son de la visio |
+| `canRaw`, `addRaw()`, `stopRaw()`, `onRaw`, `raw` | Mode haut-parleur : micro ouvert sans réduction du bruit |
 
 Le navigateur arrête l'écoute de lui-même après un silence. Tant que le micro est voulu, `onend` relance une nouvelle écoute après 250 ms.
 
@@ -258,6 +259,16 @@ Avant ce changement, la relance s'arrêtait après 6 erreurs sans aucun message 
 4. relance la reconnaissance sur cette piste avec `SpeechRecognition.start(MediaStreamTrack)`.
 
 Deux reconnaissances en parallèle, une par source, ne fonctionnent pas : lors des essais, une seule recevait des résultats. D'où le mélange en une piste.
+
+### Mode haut-parleur
+
+Par défaut, `SpeechRecognition.start()` laisse le navigateur ouvrir le micro, avec ses filtres ; la page ne peut pas les régler. Une voix qui sort d'un téléphone ou d'une enceinte est alors souvent effacée comme un bruit de fond.
+
+`addRaw()` ouvre le micro par `getUserMedia` avec `echoCancellation: false` et `noiseSuppression: false` (`autoGainControl` reste actif pour remonter un son faible), puis relance la reconnaissance sur cette piste avec `SpeechRecognition.start(MediaStreamTrack)`, comme pour la visio. D'où la même exigence : Chromium 139 ou plus récent (`canRaw`).
+
+- Le mode et la captation de la visio s'excluent : démarrer l'un arrête l'autre. La visio garde son propre micro avec annulation d'écho, nécessaire quand le son sort des haut-parleurs.
+- La page retient le choix sous la clé `souffleur.hp` : `run()` rouvre le micro en mode haut-parleur à chaque enregistrement, `stop()` le rend.
+- Ce mode ne donne pas d'étiquette « Moi » / « Autre » : il n'y a qu'une source de son.
 
 ### Savoir qui parle
 
@@ -285,7 +296,7 @@ Le son n'est ni enregistré ni stocké par l'application. Le serveur n'écrit au
 
 ## 8. Tests
 
-`npm test` lance 17 tests, avec Claude remplacé par une réponse fixe.
+`npm test` lance 18 tests, avec Claude remplacé par une réponse fixe.
 
 **Serveur** (`test/server.test.js`, 7 tests) :
 
@@ -297,7 +308,7 @@ Le son n'est ni enregistré ni stocké par l'application. Le serveur n'écrit au
 - transmission du code d'erreur ;
 - absence de Claude Code.
 
-**Page** (`test/page.test.js`, 10 tests) dans un vrai navigateur, sans fenêtre :
+**Page** (`test/page.test.js`, 11 tests) dans un vrai navigateur, sans fenêtre :
 
 - écriture des phrases dites ou tapées, et conservation après rechargement ;
 - panne du micro : alerte, puis reprise toute seule ;
@@ -308,9 +319,10 @@ Le son n'est ni enregistré ni stocké par l'application. Le serveur n'écrit au
 - changement de discussion pendant la rédaction du rapport ;
 - boutons « Télécharger » ;
 - feuille d'impression et fabrication du PDF ;
+- mode haut-parleur : réglages de la piste donnée à la reconnaissance, choix retenu ;
 - vitesse avec 3 000 phrases.
 
-`outils/navigateur.js` lance Chrome (ou Edge) avec `--headless=new` et un profil temporaire, puis le pilote par le protocole DevTools à travers le `WebSocket` intégré à Node : aucune dépendance. Le profil temporaire garantit que les tests ne voient ni les discussions ni le micro de l'utilisateur. La reconnaissance vocale est remplacée par un faux (`window.__sr`) que le test commande : `dire(texte)`, `couper(erreur)`, `panne`.
+`outils/navigateur.js` lance Chrome (ou Edge) avec `--headless=new` et un profil temporaire, puis le pilote par le protocole DevTools à travers le `WebSocket` intégré à Node : aucune dépendance. Le profil temporaire garantit que les tests ne voient ni les discussions ni le micro de l'utilisateur. La reconnaissance vocale est remplacée par un faux (`window.__sr`) que le test commande : `dire(texte)`, `couper(erreur)`, `panne`. Le micro lui-même est un faux périphérique du navigateur (`--use-fake-device-for-media-stream`).
 
 - Choisir le navigateur : `NAVIGATEUR=edge npm test` ou `NAVIGATEUR=chrome npm test` ; `BROWSER_BIN` donne un chemin précis.
 - Sans Chrome ni Edge, ou avec Node plus ancien que 22, les tests de la page sont sautés ; ceux du serveur tournent toujours.
@@ -328,6 +340,7 @@ Le son n'est ni enregistré ni stocké par l'application. Le serveur n'écrit au
 | Impression et PDF | Feuille d'impression testée automatiquement ; un PDF fabriqué par Chrome a été relu à l'œil (en-tête, encadré, tableau, rubriques) |
 | Vitesse sur une longue discussion | Mesurée avec 3 000 et 6 000 phrases simulées : 0,1 ms par mot entendu, 4 à 8 ms par phrase |
 | Dictée au vrai micro | Vérifiée dans une version antérieure ; la relance après erreur a changé depuis et n'a été rejouée qu'avec le micro simulé |
+| Mode haut-parleur | Test automatique dans Chrome et Edge : le micro est bien ouvert sans réduction du bruit ni annulation d'écho. Son effet sur une vraie voix de téléphone n'est pas vérifié |
 | Vraie réunion d'une heure ou plus au micro | Non vérifié : seul le service vocal réel dira s'il tient la durée |
 | Étiquettes « Moi » / « Autre » | Vérifiées avec une source de son simulée |
 | Partage réel du son d'une visio | Non vérifié : la fenêtre de partage du navigateur demande un choix humain |

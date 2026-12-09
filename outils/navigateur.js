@@ -26,8 +26,8 @@ function findBrowser(kind) {
 const FAUX_MICRO = `(() => {
   const sr = window.__sr = { panne: null, demarrages: 0, cur: null };
   class FauxSR {
-    start() {
-      sr.demarrages++; sr.cur = this;
+    start(piste) {
+      sr.demarrages++; sr.cur = this; sr.piste = piste || null;
       setTimeout(() => {
         if (sr.panne) { if (this.onerror) this.onerror({ error: sr.panne }); if (this.onend) this.onend(); }
         else if (this.onstart) this.onstart();
@@ -43,7 +43,7 @@ const FAUX_MICRO = `(() => {
 async function launch(bin, { extraArgs = [] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sky-transcript-test-'));
   const child = spawn(bin, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + dir, '--no-first-run', '--no-default-browser-check',
-    '--disable-gpu', '--mute-audio', ...extraArgs, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+    '--disable-gpu', '--mute-audio', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...extraArgs, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const wsUrl = await new Promise((resolve, reject) => {
     let err = '';
     const timer = setTimeout(() => reject(new Error('Le navigateur ne répond pas : ' + err.slice(-300))), 20000);

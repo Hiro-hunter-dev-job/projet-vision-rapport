@@ -40,7 +40,7 @@ input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10
 .clock{font-weight:700;font-size:20px;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:8px;white-space:nowrap;margin-right:auto}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--bad)}.dot.off{background:var(--mut)}
 #b-mic.on{background:var(--bad);border-color:var(--bad);color:#fff}
-#b-visio.on{background:var(--moi);border-color:var(--moi);color:#fff}
+#b-visio.on,#b-hp.on{background:var(--moi);border-color:var(--moi);color:#fff}
 .hintline{width:100%;font-size:13px;color:var(--mut)}
 /* Alerte du micro : collée en bas de l'écran, visible même quand la page a défilé jusqu'à la dernière phrase. */
 .alert{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bad);color:#fff;font-weight:600;padding:12px max(4vw,16px);box-shadow:0 -2px 10px rgba(0,0,0,.25)}
@@ -115,6 +115,7 @@ input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10
       <span class="clock"><span class="dot off" id="dot"></span><span id="clock">00:00</span></span>
       <button id="b-mic" class="hide">Activer le micro</button>
       <button id="b-visio" class="hide">Capter aussi la voix des autres</button>
+      <button id="b-hp" class="hide" title="Pour une voix qui sort d'un téléphone ou d'une enceinte posés près du micro">Mode haut-parleur</button>
       <select id="f-lang" class="hide" aria-label="Langue parlée pendant la discussion"><option value="fr-FR">Français</option><option value="en-US">English</option></select>
       <button class="main" id="b-stop">Arrêter l'enregistrement</button>
       <button id="b-resume" class="hide">Reprendre l'enregistrement</button>
@@ -195,9 +196,19 @@ use('dictation').then(d=>{dict=d;if(!d)return;
     bv.addEventListener('click',async()=>{if(d.visio){d.stopVisio();return}
       try{await d.addVisio();if(S.running&&!S.listening)micStart()}
       catch(e){const c=e&&e.code;$('#micNote').textContent=c==='no_audio'?"Aucun son partagé : recommence et coche « Partager aussi l'audio » dans la fenêtre du navigateur.":c==='cancelled'?'Partage annulé.'+AIDE:c==='not_granted'?'Micro refusé : autorise-le dans le navigateur puis recommence.':'La captation du son de la visio a échoué : réessaie.'}})}
+  if(d.canRaw){const bh=$('#b-hp');
+    const HP="Mode haut-parleur : le micro écoute sans réduction du bruit, pour mieux entendre une voix qui sort d'un téléphone ou d'une enceinte posés tout près. Il capte aussi davantage les bruits de la pièce.";
+    d.onRaw(({on})=>{bh.classList.toggle('on',on);bh.textContent=on?'Mode haut-parleur activé : arrêter':'Mode haut-parleur';if(!d.visio)$('#micNote').textContent=on?HP:base()});
+    // Le choix est retenu : le mode se remet tout seul au prochain enregistrement.
+    bh.addEventListener('click',async()=>{if(d.raw){hpWant(false);d.stopRaw();return}
+      try{await d.addRaw();hpWant(true);if(S.running&&!S.listening)micStart()}
+      catch(e){const c=e&&e.code;$('#micNote').textContent=c==='no_microphone'?'Aucun micro détecté : branche-en un puis recommence.':c==='not_granted'?'Micro refusé : autorise-le dans le navigateur puis recommence.':"Le mode haut-parleur n'a pas démarré : réessaie."}})}
   render();if(S.running&&!S.listening)micStart()});
 
 /* ---- Micro ---- */
+const HPKEY='souffleur.hp';
+const hpWanted=()=>{try{return localStorage.getItem(HPKEY)==='1'}catch(e){return false}};
+function hpWant(on){try{on?localStorage.setItem(HPKEY,'1'):localStorage.removeItem(HPKEY)}catch(e){}}
 /* Le navigateur n'accepte qu'une écoute à la fois : si un autre onglet écoute déjà, celui-ci attend sans rien dire. On le signale. */
 const bc=('BroadcastChannel' in window)?new BroadcastChannel('sky-transcript'):null;
 const OCCUPE="Le micro ne démarre pas : un autre onglet Sky-Transcript écoute déjà. Ferme cet autre onglet (ou coupes-y le micro) et celui-ci démarrera tout seul.";
@@ -215,9 +226,11 @@ $('#b-mic').addEventListener('click',()=>{if(!dict)return;if(S.listening||S.micW
 
 /* ---- Démarrer, arrêter, reprendre, recommencer ---- */
 function run(){S.running=true;S.t0=Date.now()-S.elapsed;clearInterval(tick);
-  tick=setInterval(()=>{S.elapsed=Date.now()-S.t0;$('#clock').textContent=fmt(S.elapsed)},500);render();if(dict)micStart()}
+  tick=setInterval(()=>{S.elapsed=Date.now()-S.t0;$('#clock').textContent=fmt(S.elapsed)},500);render();
+  if(!dict)return;
+  if(hpWanted()&&dict.canRaw&&!dict.raw&&!dict.visio)dict.addRaw().catch(()=>{}).then(()=>{if(S.running)micStart()});else micStart()}
 function stop(){if(S.running){S.elapsed=Date.now()-S.t0;S.running=false}clearInterval(tick);S.partial='';S.micWait=false;micAlert('');
-  if(dict){dict.stop().catch(()=>{});if(dict.stopVisio)dict.stopVisio()}save();render()}
+  if(dict){dict.stop().catch(()=>{});if(dict.stopVisio)dict.stopVisio();if(dict.stopRaw)dict.stopRaw()}save();render()}
 $('#b-start').addEventListener('click',()=>{blank();S.title=$('#f-title').value.trim();S.startedAt=Date.now();save();run()});
 $('#b-stop').addEventListener('click',stop);
 $('#b-resume').addEventListener('click',run);
@@ -292,7 +305,7 @@ function render(){const has=!!S.startedAt;
   $('#b-stop').classList.toggle('hide',!S.running);$('#addForm').classList.toggle('hide',!S.running);
   ['#b-resume','#b-report'].forEach(q=>$(q).classList.toggle('hide',S.running));
   $('#b-mic').classList.toggle('hide',!dict||!S.running);$('#f-lang').classList.toggle('hide',!dict||!S.running);
-  $('#b-visio').classList.toggle('hide',!dict||!dict.canVisio||!S.running);$('#micNote').classList.toggle('hide',!S.running);
+  $('#b-visio').classList.toggle('hide',!dict||!dict.canVisio||!S.running);$('#b-hp').classList.toggle('hide',!dict||!dict.canRaw||!S.running);$('#micNote').classList.toggle('hide',!S.running);
   $('#t-title').textContent=S.title||'Transcription';$('#f-people').value=S.people.join(', ');if(!has)renderHist();
   $('#status').textContent=!has?"Écrit toute la discussion en direct, la garde, puis en fait le rapport en français et en anglais.":S.running?'Enregistrement en cours'+(S.title?' : '+S.title:''):'Enregistrement arrêté'+(S.title?' : '+S.title:'')+'. La transcription reste ici tant que tu ne cliques pas sur « Réinitialiser ».';
   micUI();renderTr()}

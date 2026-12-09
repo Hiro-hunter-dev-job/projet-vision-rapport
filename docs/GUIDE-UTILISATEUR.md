@@ -113,6 +113,16 @@ Pour avoir toute la conversation :
 
 Sans cette case cochée, Sky-Transcript ne reçoit aucun son et te demande de recommencer.
 
+### Quand la voix sort d'un téléphone ou d'une enceinte
+
+Si la personne te parle par un téléphone en haut-parleur posé près de l'ordinateur, le micro l'entend souvent mal : il est réglé pour garder ta voix et effacer le reste, qu'il prend pour du bruit.
+
+Clique sur **« Mode haut-parleur »** : le micro écoute alors sans ce nettoyage. Pose le téléphone tout près du micro, volume au maximum. En contrepartie, les bruits de la pièce sont eux aussi mieux entendus.
+
+- Le choix est retenu : le mode se remet tout seul aux enregistrements suivants. Un nouveau clic sur le bouton revient au micro ordinaire.
+- Si l'appel peut se passer sur l'ordinateur, « Capter aussi la voix des autres » reste préférable : le son est pris directement, sans passer par le micro. Les deux ne s'utilisent pas en même temps.
+- Le bouton n'apparaît que dans Chrome ou Edge récents (version 139 ou plus).
+
 ## 8. Savoir qui parle
 
 À gauche de chaque phrase, une petite étiquette indique qui a parlé :
@@ -173,6 +183,7 @@ Si tu veux seulement passer à autre chose, utilise plutôt « Nouvelle discussi
 | Un bandeau rouge « Le micro n'écrit plus rien » | La connexion internet est coupée ou le service vocal ne répond pas. L'écoute repart toute seule ; en attendant, tape les phrases |
 | « Micro : démarrage… » qui dure | Un autre onglet Sky-Transcript utilise déjà le micro. Ferme-le : celui-ci démarrera tout seul |
 | Aucune phrase ne s'écrit | Vérifie que l'enregistrement est démarré, que le bouton indique « Micro actif » et que tu es dans Chrome ou Edge |
+| La voix d'un téléphone en haut-parleur ne s'écrit pas | Active le « Mode haut-parleur » (chapitre 7), téléphone tout près du micro et volume au maximum |
 | Il manque la voix des autres | Utilise « Capter aussi la voix des autres » (chapitre 7) |
 | « Aucun son partagé » | Recommence le partage en cochant « Partager aussi l'audio » |
 | « Micro refusé » | Clique sur le cadenas à gauche de l'adresse, dans Chrome, et autorise le micro |

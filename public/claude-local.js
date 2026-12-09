@@ -29,13 +29,39 @@
   function makeDictation() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return null;
-    const subs = { partial: [], final: [], state: [], visio: [] };
+    const subs = { partial: [], final: [], state: [], visio: [], raw: [] };
     /* Son de la visio : on mélange le micro (moi) et le son partagé (le client) en une seule piste donnée à la
        reconnaissance vocale, et on mesure le volume de chaque source pour savoir qui a parlé. */
     const SEUIL = 0.012;
     let mix = null, debutPhrase = null;
     const chromium = ((navigator.userAgentData && navigator.userAgentData.brands) || []).find(b => b.brand === 'Chromium');
-    const canVisio = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && chromium && +chromium.version >= 139);
+    // Donner sa propre piste de son à la reconnaissance vocale n'existe que depuis Chromium 139.
+    const canPiste = !!(chromium && +chromium.version >= 139 && navigator.mediaDevices);
+    const canVisio = !!(canPiste && navigator.mediaDevices.getDisplayMedia);
+    const canRaw = !!(canPiste && navigator.mediaDevices.getUserMedia);
+    /* Mode haut-parleur : d'ordinaire le navigateur ouvre le micro lui-même, avec réduction du bruit et annulation d'écho,
+       qui effacent une voix sortant d'un téléphone ou d'une enceinte. Ici on ouvre le micro sans ces deux filtres
+       (le réglage automatique du volume reste, pour remonter un son faible) et on donne cette piste à la reconnaissance. */
+    let brut = null;
+    function stopRaw() {
+      if (!brut) return;
+      const b = brut; brut = null;
+      b.stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
+      emit('raw', { on: false }); relancer();
+    }
+    async function addRaw() {
+      if (brut) return;
+      const fail = code => { const e = new Error(code); e.code = code; return e; };
+      if (!canRaw) throw fail('unsupported');
+      stopVisio();
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
+      catch (e) { throw fail(e && e.name === 'NotFoundError' ? 'no_microphone' : 'not_granted'); }
+      if (mix || brut) { stream.getTracks().forEach(t => t.stop()); return; } // autre chose a démarré pendant la demande
+      brut = { stream, track: stream.getAudioTracks()[0] };
+      brut.track.onended = stopRaw; // micro débranché
+      emit('raw', { on: true }); relancer();
+    }
     function volume(an, buf) { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return Math.sqrt(s / buf.length); }
     function quiParle(debut, fin) {
       if (!mix) return null;
@@ -68,6 +94,7 @@
       const branche = st => { const an = ac.createAnalyser(); an.fftSize = 1024; const src = ac.createMediaStreamSource(new MediaStream(st.getAudioTracks())); src.connect(an); src.connect(dest); return an; };
       const anMic = branche(mic), anSys = branche(sys), buf = new Float32Array(1024), mesures = [];
       const timer = setInterval(() => { const t = performance.now(); mesures.push({ t, m: volume(anMic, buf), s: volume(anSys, buf) }); while (mesures.length && mesures[0].t < t - 90000) mesures.shift(); }, 100);
+      stopRaw(); // la visio a son propre micro, avec annulation d'écho
       mix = { ac, sys, mic, timer, mesures, track: dest.stream.getAudioTracks()[0] };
       sys.getTracks().forEach(t => { t.onended = stopVisio; }); // l'utilisateur a cliqué sur « Arrêter le partage »
       emit('visio', { on: true }); relancer();
@@ -116,7 +143,7 @@
       // Le navigateur coupe l'écoute tout seul après un silence : on la relance tant que le micro est voulu.
       rec.onend = () => { clearTimeout(stable); if (want) retenter(); else repos(); };
       debutPhrase = null;
-      if (mix) rec.start(mix.track); else rec.start();
+      if (mix) rec.start(mix.track); else if (brut) rec.start(brut.track); else rec.start();
     }
 
     return {
@@ -125,7 +152,8 @@
       stop() { want = false; try { if (rec) rec.stop(); } catch (e) { /* déjà arrêté */ } return Promise.resolve(); },
       get lang() { return lang; },
       setLang(l) { lang = l; try { localStorage.setItem('souffleur.lang', l); } catch (e) { /* stockage indisponible */ } relancer(); },
-      canVisio, addVisio, stopVisio, onVisio: f => { subs.visio.push(f); }, get visio() { return !!mix; }
+      canVisio, addVisio, stopVisio, onVisio: f => { subs.visio.push(f); }, get visio() { return !!mix; },
+      canRaw, addRaw, stopRaw, onRaw: f => { subs.raw.push(f); }, get raw() { return !!brut; }
     };
   }
 
