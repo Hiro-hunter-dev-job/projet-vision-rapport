@@ -15,6 +15,7 @@ projet-vision-rapport/
 ├── server.js                    Serveur local : sert la page et relaie les demandes à Claude Code
 ├── docs/
 │   ├── GUIDE-UTILISATEUR.md     Guide pour tout le monde
+│   ├── TEXTE-ESSAI.md           Discussion à lire à voix haute pour un essai, avec le rapport attendu
 │   └── DOCUMENTATION-TECHNIQUE.md   Ce document
 ├── outils/
 │   └── navigateur.js            Pilote Chrome ou Edge sans fenêtre, pour les tests de la page
@@ -26,7 +27,7 @@ projet-vision-rapport/
     └── server.test.js           Tests automatiques du serveur
 ```
 
-Il n'y a pas de dossier `node_modules`, pas de fichier de configuration caché et pas d'étape de compilation : ces quatorze fichiers sont toute l'application. Le dossier `.git/`, créé par git, n'est pas montré.
+Il n'y a pas de dossier `node_modules`, pas de fichier de configuration caché et pas d'étape de compilation : ces quinze fichiers sont toute l'application. Le dossier `.git/`, créé par git, n'est pas montré.
 
 Ce qui n'est **pas** dans le dossier : les discussions, les rapports et les traductions. Ils sont gardés dans le navigateur de l'utilisateur (voir le chapitre 5).
 

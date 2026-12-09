@@ -7,6 +7,7 @@ Version locale, pour Mac et Windows, partie de l'artefact « Souffleur » de cla
 ## Documentation
 
 - [Guide pour tout le monde](docs/GUIDE-UTILISATEUR.md) : à quoi sert Sky-Transcript et comment s'en servir, pas à pas.
+- [Texte d'essai](docs/TEXTE-ESSAI.md) : une discussion à lire à voix haute pour essayer l'application, avec le rapport attendu.
 - [Documentation technique](docs/DOCUMENTATION-TECHNIQUE.md) : arborescence, architecture, serveur, micro, données, tests, limites.
 
 ## Ce qu'il faut sur l'ordinateur
