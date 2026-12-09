@@ -1,4 +1,4 @@
-# Souffleur
+# Sky-Transcript
 
 Écrit toute une discussion en direct, la garde à l'écran, puis en fait le rapport en français et sa traduction en anglais quand on le demande.
 
@@ -6,22 +6,22 @@ Version locale, pour Mac et Windows, partie de l'artefact « Souffleur » de cla
 
 ## Documentation
 
-- [Guide pour tout le monde](docs/GUIDE-UTILISATEUR.md) : à quoi sert Souffleur et comment s'en servir, pas à pas.
+- [Guide pour tout le monde](docs/GUIDE-UTILISATEUR.md) : à quoi sert Sky-Transcript et comment s'en servir, pas à pas.
 - [Documentation technique](docs/DOCUMENTATION-TECHNIQUE.md) : arborescence, architecture, serveur, micro, données, tests, limites.
 
 ## Ce qu'il faut sur l'ordinateur
 
 1. **Node.js** 18 ou plus récent : https://nodejs.org
-2. **Claude Code**, installé et connecté (lancer `claude` dans un terminal, puis `/login`). Souffleur passe par lui pour le rapport et la traduction : pas de clé API, les demandes comptent dans ton abonnement Claude.
+2. **Claude Code**, installé et connecté (lancer `claude` dans un terminal, puis `/login`). Sky-Transcript passe par lui pour le rapport et la traduction : pas de clé API, les demandes comptent dans ton abonnement Claude.
 3. **Chrome ou Edge** pour le micro. Dans Firefox, la page marche mais sans micro : on tape les phrases.
 
 ## Lancer
 
-- **Windows** : double-clic sur `Souffleur.bat`
-- **Mac** : double-clic sur `Souffleur.command`. La toute première fois, ouvrir le Terminal dans ce dossier et taper `chmod +x Souffleur.command` (si le Mac refuse encore : clic droit, Ouvrir).
+- **Windows** : double-clic sur `Sky-Transcript.bat`
+- **Mac** : double-clic sur `Sky-Transcript.command`. La toute première fois, ouvrir le Terminal dans ce dossier et taper `chmod +x Sky-Transcript.command` (si le Mac refuse encore : clic droit, Ouvrir).
 - Ou, partout : `npm start`
 
-La page s'ouvre sur http://127.0.0.1:4173/. Si le navigateur par défaut n'est ni Chrome ni Edge, copier cette adresse dans l'un des deux. Fermer la fenêtre noire arrête Souffleur.
+La page s'ouvre sur http://127.0.0.1:4173/. Si le navigateur par défaut n'est ni Chrome ni Edge, copier cette adresse dans l'un des deux. Fermer la fenêtre noire arrête Sky-Transcript.
 
 Changer de port : `PORT=5000 npm start` (Mac) ou `set PORT=5000 && npm start` (Windows).
 
@@ -36,11 +36,11 @@ Changer de port : `PORT=5000 npm start` (Mac) ou `set PORT=5000 && npm start` (W
 
 Le rapport contient, dans cet ordre : En bref, Participants, Décisions, Actions à faire (tableau Qui / Quoi / Pour quand), Points abordés par thème, Questions en suspens, et À vérifier quand un passage de la transcription est douteux. Les onglets Français / English passent d'une langue à l'autre.
 
-La discussion reste affichée, même après un rechargement de la page ou un redémarrage de Souffleur, tant qu'on ne clique pas deux fois sur « Réinitialiser ».
+La discussion reste affichée, même après un rechargement de la page ou un redémarrage de Sky-Transcript, tant qu'on ne clique pas deux fois sur « Réinitialiser ».
 
 ## À savoir
 
-- **Un seul onglet à la fois** : le navigateur n'accepte qu'une écoute du micro. Si un autre onglet Souffleur est ouvert avec le micro actif, le nouveau attend sans rien écrire ; la page le signale.
+- **Un seul onglet à la fois** : le navigateur n'accepte qu'une écoute du micro. Si un autre onglet Sky-Transcript est ouvert avec le micro actif, le nouveau attend sans rien écrire ; la page le signale.
 - **Le micro envoie l'audio chez Google (Chrome) ou Microsoft (Edge)** : c'est la reconnaissance vocale du navigateur qui écrit les phrases. Il écrit tout ce qu'il entend, y compris les conversations voisines. Pour un échange vraiment confidentiel, taper les phrases.
 - Le son lui-même n'est pas enregistré : seul le texte est gardé.
 - La transcription est gardée dans le navigateur (sur cet ordinateur, dans ce navigateur seulement). Elle n'est envoyée à Claude (Anthropic) que pour le rapport et la traduction.
@@ -54,7 +54,7 @@ La discussion reste affichée, même après un rechargement de la page ou un red
 | `public/index.html` | La page : transcription, rapport, traduction |
 | `public/claude-local.js` | Le lien avec Claude et le micro (reconnaissance vocale du navigateur, son de la visio) |
 | `server.js` | Serveur local sans dépendance : sert la page et relaie les demandes à `claude -p` |
-| `Souffleur.bat`, `Souffleur.command` | Lanceurs Windows et Mac |
+| `Sky-Transcript.bat`, `Sky-Transcript.command` | Lanceurs Windows et Mac |
 | `test/server.test.js` | Tests du serveur : `npm test` |
 
 ## Limites connues

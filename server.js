@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Souffleur : serveur local (Mac, Windows, Linux), sans dépendance.
+ * Sky-Transcript : serveur local (Mac, Windows, Linux), sans dépendance.
  * - sert la page (dossier public/) sur http://127.0.0.1:4173
  * - /api/sample : envoie une demande à Claude en passant par Claude Code (`claude -p`),
  *   donc avec la connexion Claude déjà faite sur cet ordinateur, sans clé API.
@@ -93,7 +93,7 @@ function classify(msg) {
 
 /* ---- Serveur HTTP ---- */
 function createServer(opts = {}) {
-  const fake = opts.fake != null ? opts.fake : process.env.SOUFFLEUR_FAKE === '1';
+  const fake = opts.fake != null ? opts.fake : process.env.SKY_TRANSCRIPT_FAKE === '1';
   const bin = fake ? null : findClaude();
   const brain = opts.brain || (fake ? fakeBrain : bin ? claudeBrain(bin) : null);
   let running = 0;
@@ -160,7 +160,7 @@ function createServer(opts = {}) {
     if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res, urlPath);
     json(res, 405, { error: 'Méthode refusée' });
   });
-  server.souffleur = { brain: !!brain, bin };
+  server.skyTranscript = { brain: !!brain, bin };
   return server;
 }
 
@@ -175,12 +175,12 @@ if (require.main === module) {
   const noOpen = process.argv.includes('--no-open') || process.env.NO_OPEN === '1';
   const server = createServer();
   server.on('error', e => {
-    if (e.code === 'EADDRINUSE') { console.log('Souffleur semble déjà lancé : ' + url); if (!noOpen) openBrowser(url); process.exit(0); }
+    if (e.code === 'EADDRINUSE') { console.log('Sky-Transcript semble déjà lancé : ' + url); if (!noOpen) openBrowser(url); process.exit(0); }
     console.error('Erreur du serveur : ' + e.message); process.exit(1);
   });
   server.listen(port, HOST, () => {
-    console.log('Souffleur est prêt : ' + url);
-    console.log(server.souffleur.brain ? 'Cerveau : Claude Code (' + server.souffleur.bin + ')' : 'ATTENTION : Claude Code est introuvable. Installe-le et connecte-toi (claude, puis /login), puis relance.');
+    console.log('Sky-Transcript est prêt : ' + url);
+    console.log(server.skyTranscript.brain ? 'Cerveau : Claude Code (' + server.skyTranscript.bin + ')' : 'ATTENTION : Claude Code est introuvable. Installe-le et connecte-toi (claude, puis /login), puis relance.');
     console.log('Ouvre cette adresse dans Chrome ou Edge pour avoir le micro. Ferme cette fenêtre pour arrêter.');
     if (!noOpen) openBrowser(url);
   });

@@ -1,10 +1,10 @@
-# Souffleur : le guide pour tout le monde
+# Sky-Transcript : le guide pour tout le monde
 
-Ce guide explique à quoi sert Souffleur et comment s'en servir, sans vocabulaire technique. Pour le fonctionnement interne, voir la [documentation technique](DOCUMENTATION-TECHNIQUE.md).
+Ce guide explique à quoi sert Sky-Transcript et comment s'en servir, sans vocabulaire technique. Pour le fonctionnement interne, voir la [documentation technique](DOCUMENTATION-TECHNIQUE.md).
 
-## 1. À quoi sert Souffleur
+## 1. À quoi sert Sky-Transcript
 
-Souffleur est un preneur de notes automatique pour tes réunions et tes appels. Il fait trois choses :
+Sky-Transcript est un preneur de notes automatique pour tes réunions et tes appels. Il fait trois choses :
 
 1. **Il écrit ce qui se dit**, phrase après phrase, pendant que les gens parlent.
 2. **Il garde ce texte** à l'écran, même si tu fermes la page par erreur.
@@ -16,32 +16,32 @@ Il n'enregistre pas le son. Il ne garde que le texte.
 
 | Il faut | Pourquoi |
 | --- | --- |
-| Un ordinateur Windows ou Mac | Souffleur tourne sur ton ordinateur, pas sur un site internet |
+| Un ordinateur Windows ou Mac | Sky-Transcript tourne sur ton ordinateur, pas sur un site internet |
 | Le navigateur Chrome (ou Edge) | C'est lui qui transforme la voix en texte |
 | Un micro | Celui de l'ordinateur suffit |
 | Une connexion internet | Pour la reconnaissance de la voix et pour le rapport |
-| Node.js | Le petit moteur qui fait tourner Souffleur |
+| Node.js | Le petit moteur qui fait tourner Sky-Transcript |
 | Claude Code, avec un compte Claude | C'est lui qui rédige le rapport et la traduction |
 
 ## 3. Installer (une seule fois)
 
 1. **Installe Node.js** : va sur https://nodejs.org, télécharge la version proposée et installe-la comme n'importe quel logiciel.
 2. **Installe Claude Code et connecte-toi** : suis la page officielle https://claude.com/claude-code. Une fois installé, ouvre un terminal, tape `claude`, puis `/login`, et connecte-toi avec ton compte Claude.
-3. **Récupère le dossier de Souffleur** et pose-le où tu veux, par exemple sur le Bureau.
-4. **Sur Mac seulement, si le double-clic est refusé** : ouvre le Terminal dans le dossier et tape `chmod +x Souffleur.command`. Si le Mac refuse encore, fais un clic droit sur le fichier puis « Ouvrir ».
+3. **Récupère le dossier de Sky-Transcript** et pose-le où tu veux, par exemple sur le Bureau.
+4. **Sur Mac seulement, si le double-clic est refusé** : ouvre le Terminal dans le dossier et tape `chmod +x Sky-Transcript.command`. Si le Mac refuse encore, fais un clic droit sur le fichier puis « Ouvrir ».
 
-## 4. Lancer Souffleur
+## 4. Lancer Sky-Transcript
 
-- **Sur Windows** : double-clique sur `Souffleur.bat`.
-- **Sur Mac** : double-clique sur `Souffleur.command`.
+- **Sur Windows** : double-clique sur `Sky-Transcript.bat`.
+- **Sur Mac** : double-clique sur `Sky-Transcript.command`.
 
-Une fenêtre noire s'ouvre : c'est le moteur de Souffleur. Laisse-la ouverte. La page de Souffleur s'ouvre ensuite toute seule dans ton navigateur, à l'adresse http://127.0.0.1:4173/.
+Une fenêtre noire s'ouvre : c'est le moteur de Sky-Transcript. Laisse-la ouverte. La page de Sky-Transcript s'ouvre ensuite toute seule dans ton navigateur, à l'adresse http://127.0.0.1:4173/.
 
 Si la page s'ouvre dans un autre navigateur que Chrome ou Edge, copie cette adresse et colle-la dans Chrome.
 
-Pour arrêter Souffleur, ferme la fenêtre noire.
+Pour arrêter Sky-Transcript, ferme la fenêtre noire.
 
-## 5. Se servir de Souffleur, pas à pas
+## 5. Se servir de Sky-Transcript, pas à pas
 
 ### Étape 1 : démarrer
 
@@ -97,16 +97,16 @@ Le rapport ne rapporte que ce qui a été dit. Quand une information manque, il 
 
 ## 7. Capter la voix des personnes à distance
 
-Par défaut, Souffleur n'entend que ton micro. Si tu es en visio avec un casque, il n'entend donc pas les autres.
+Par défaut, Sky-Transcript n'entend que ton micro. Si tu es en visio avec un casque, il n'entend donc pas les autres.
 
 Pour avoir toute la conversation :
 
 1. Ouvre ta visio, de préférence dans un onglet de Chrome.
-2. Dans Souffleur, démarre l'enregistrement.
+2. Dans Sky-Transcript, démarre l'enregistrement.
 3. Clique sur **« Capter aussi la voix des autres »**.
 4. Dans la fenêtre de Chrome, choisis l'onglet de la visio (ou l'écran entier) et **coche « Partager aussi l'audio »**.
 
-Sans cette case cochée, Souffleur ne reçoit aucun son et te demande de recommencer.
+Sans cette case cochée, Sky-Transcript ne reçoit aucun son et te demande de recommencer.
 
 ## 8. Savoir qui parle
 
@@ -116,9 +116,9 @@ Sans cette case cochée, Souffleur ne reçoit aucun son et te demande de recomme
 | --- | --- |
 | Moi | Le son venait de ton micro |
 | Autre | Le son venait de la visio |
-| — | Souffleur ne sait pas |
+| — | Sky-Transcript ne sait pas |
 
-Souffleur ne reconnaît pas les voix. Il regarde seulement d'où vient le son, et seulement quand « Capter aussi la voix des autres » est activé. Sans ce bouton, toutes les lignes portent un tiret.
+Sky-Transcript ne reconnaît pas les voix. Il regarde seulement d'où vient le son, et seulement quand « Capter aussi la voix des autres » est activé. Sans ce bouton, toutes les lignes portent un tiret.
 
 Pour corriger, touche l'étiquette : elle passe de « — » à « Moi », puis « Autre ».
 
@@ -139,24 +139,24 @@ Pense à télécharger ce que tu veux garder avant de réinitialiser.
 | Le son du micro et de la visio | Chez Google (avec Chrome) ou Microsoft (avec Edge), qui le transforment en texte |
 | Le texte de la discussion | Il reste dans ton navigateur, sur ton ordinateur |
 | Le texte, au moment du rapport ou de la traduction | Chez Anthropic, l'éditeur de Claude, qui rédige le rapport |
-| Le son lui-même | Il n'est enregistré nulle part par Souffleur |
+| Le son lui-même | Il n'est enregistré nulle part par Sky-Transcript |
 
 À retenir :
 
 - **Le micro écrit tout ce qu'il entend**, y compris les conversations voisines dans la pièce.
 - **Pour un échange très confidentiel**, coupe le micro et tape les phrases à la main : rien ne part alors chez Google ou Microsoft.
-- **Enregistrer quelqu'un sans son accord est interdit en France** (article 226-1 du Code pénal). Souffleur ne te le demande pas, mais prévenir les personnes reste ta responsabilité.
+- **Enregistrer quelqu'un sans son accord est interdit en France** (article 226-1 du Code pénal). Sky-Transcript ne te le demande pas, mais prévenir les personnes reste ta responsabilité.
 
 ## 11. Problèmes fréquents
 
 | Ce que tu vois | Ce qu'il faut faire |
 | --- | --- |
-| « Micro : démarrage… » qui dure | Un autre onglet Souffleur utilise déjà le micro. Ferme-le : celui-ci démarrera tout seul |
+| « Micro : démarrage… » qui dure | Un autre onglet Sky-Transcript utilise déjà le micro. Ferme-le : celui-ci démarrera tout seul |
 | Aucune phrase ne s'écrit | Vérifie que l'enregistrement est démarré, que le bouton indique « Micro actif » et que tu es dans Chrome ou Edge |
 | Il manque la voix des autres | Utilise « Capter aussi la voix des autres » (chapitre 7) |
 | « Aucun son partagé » | Recommence le partage en cochant « Partager aussi l'audio » |
 | « Micro refusé » | Clique sur le cadenas à gauche de l'adresse, dans Chrome, et autorise le micro |
-| « Claude est indisponible » | Claude Code n'est pas installé ou pas connecté : ouvre un terminal, tape `claude` puis `/login`, et relance Souffleur |
+| « Claude est indisponible » | Claude Code n'est pas installé ou pas connecté : ouvre un terminal, tape `claude` puis `/login`, et relance Sky-Transcript |
 | « Trop de demandes » | Attends une minute et recommence |
 | La page ne s'ouvre pas | Vérifie que la fenêtre noire est toujours ouverte, puis va sur http://127.0.0.1:4173/ |
 | Des mots sont mal écrits | C'est normal : la reconnaissance vocale se trompe parfois. Le rapport corrige les erreurs évidentes et signale les passages douteux |
@@ -168,5 +168,5 @@ Pense à télécharger ce que tu veux garder avant de réinitialiser.
 - **Rapport** : le résumé organisé de la discussion.
 - **Onglet** : une page ouverte dans le navigateur.
 - **Visio** : un appel vidéo (Meet, Teams, Zoom…).
-- **Fenêtre noire** : le terminal, qui fait tourner Souffleur tant qu'il est ouvert.
+- **Fenêtre noire** : le terminal, qui fait tourner Sky-Transcript tant qu'il est ouvert.
 - **Claude** : l'intelligence artificielle d'Anthropic qui rédige le rapport.

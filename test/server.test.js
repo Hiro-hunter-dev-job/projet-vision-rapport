@@ -24,7 +24,7 @@ test('sert la page et le remplaçant local de claude.ai', async () => {
   try {
     const page = await call(s);
     assert.strictEqual(page.status, 200);
-    assert.match(page.text, /<title>Souffleur<\/title>/);
+    assert.match(page.text, /<title>Sky-Transcript<\/title>/);
     assert.match(page.text, /claude-local\.js/);
     assert.strictEqual((await call(s, { path: '/claude-local.js' })).status, 200);
     assert.strictEqual((await call(s, { path: '/absent.txt' })).status, 404);
@@ -81,7 +81,7 @@ test('transmet les erreurs du cerveau avec leur code', async () => {
 test('sans Claude Code, le dit clairement', async () => {
   const s = await listen({ fake: false, brain: null });
   try {
-    if (s.souffleur.brain) return; // Claude Code est installé ici : cas couvert par l'essai réel
+    if (s.skyTranscript.brain) return; // Claude Code est installé ici : cas couvert par l'essai réel
     assert.strictEqual((await post(s, { prompt: 'x' })).status, 503);
   } finally { s.close(); }
 });

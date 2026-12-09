@@ -1,4 +1,4 @@
-# Souffleur : documentation technique
+# Sky-Transcript : documentation technique
 
 Pour l'usage courant, voir le [guide utilisateur](GUIDE-UTILISATEUR.md). Ce document décrit l'architecture, le code et ses limites.
 
@@ -9,8 +9,8 @@ projet-vision-rapport/
 ├── .gitattributes               Fins de ligne : LF pour .command, CRLF pour .bat
 ├── .gitignore                   Fichiers jamais envoyés sur git (node_modules, .env, journaux)
 ├── README.md                    Présentation rapide et mode d'emploi court
-├── Souffleur.bat                Lanceur Windows (double-clic)
-├── Souffleur.command            Lanceur Mac (double-clic)
+├── Sky-Transcript.bat                Lanceur Windows (double-clic)
+├── Sky-Transcript.command            Lanceur Mac (double-clic)
 ├── package.json                 Nom, version, scripts « start » et « test » ; aucune dépendance
 ├── server.js                    Serveur local : sert la page et relaie les demandes à Claude Code
 ├── docs/
@@ -29,7 +29,7 @@ Ce qui n'est **pas** dans le dossier : les discussions, les rapports et les trad
 
 ## 1. Vue d'ensemble
 
-Souffleur est une application web locale : une page statique servie par un petit serveur Node, sans dépendance npm ni étape de compilation.
+Sky-Transcript est une application web locale : une page statique servie par un petit serveur Node, sans dépendance npm ni étape de compilation.
 
 ```mermaid
 flowchart LR
@@ -84,9 +84,9 @@ node server.js --no-open   # sans ouvrir le navigateur
 | `PORT` | Port d'écoute | `4173` |
 | `NO_OPEN=1` | N'ouvre pas le navigateur | navigateur ouvert |
 | `CLAUDE_BIN` | Chemin de l'exécutable Claude Code | recherche automatique |
-| `SOUFFLEUR_FAKE=1` | Remplace Claude par une réponse fixe (tests) | désactivé |
+| `SKY_TRANSCRIPT_FAKE=1` | Remplace Claude par une réponse fixe (tests) | désactivé |
 
-Si le port est déjà pris, le serveur suppose que Souffleur tourne déjà, rouvre la page et quitte avec le code 0.
+Si le port est déjà pris, le serveur suppose que Sky-Transcript tourne déjà, rouvre la page et quitte avec le code 0.
 
 ## 4. Le serveur (`server.js`)
 
@@ -197,7 +197,7 @@ L'impression (`window.print()`) utilise une feuille de style `@media print` qui 
 
 Le navigateur n'exécute qu'une reconnaissance vocale à la fois : une seconde attend sans erreur. La page s'en protège de deux façons :
 
-- un `BroadcastChannel` nommé `souffleur` : à l'ouverture du micro, l'onglet demande qui écoute, et un onglet déjà à l'écoute répond ;
+- un `BroadcastChannel` nommé `sky-transcript` : à l'ouverture du micro, l'onglet demande qui écoute, et un onglet déjà à l'écoute répond ;
 - un délai de 8 secondes au bout duquel un message explique l'attente.
 
 ## 6. Micro et visio (`public/claude-local.js`)

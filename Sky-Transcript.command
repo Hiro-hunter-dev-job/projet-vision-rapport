@@ -1,6 +1,6 @@
 #!/bin/bash
-# Souffleur pour Mac : double-clique sur ce fichier.
-# La toute première fois, dans le Terminal : chmod +x Souffleur.command
+# Sky-Transcript pour Mac : double-clique sur ce fichier.
+# La toute première fois, dans le Terminal : chmod +x Sky-Transcript.command
 cd "$(dirname "$0")" || exit 1
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 if ! command -v node >/dev/null 2>&1; then

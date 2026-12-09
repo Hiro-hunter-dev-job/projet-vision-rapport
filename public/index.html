@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Souffleur</title>
+<title>Sky-Transcript</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -84,7 +84,7 @@ input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <h1>Souffleur</h1>
+  <h1>Sky-Transcript</h1>
   <nav><a href="#discussion" id="n-discussion">Discussion</a><a href="#rapport" id="n-rapport">Rapport</a></nav>
   <div class="status" id="status">Écrit toute la discussion en direct, la garde, puis en fait le rapport en français et en anglais.</div>
 </div></header>
@@ -162,7 +162,7 @@ use('dictation').then(d=>{dict=d;if(!d)return;
   const sel=$('#f-lang');sel.value=d.lang||'fr-FR';sel.classList.remove('hide');sel.addEventListener('change',()=>d.setLang(sel.value));
   if(d.canVisio){const bv=$('#b-visio');bv.classList.remove('hide');
     d.onVisio(({on})=>{bv.classList.toggle('on',on);bv.textContent=on?'Voix des autres captée : arrêter':'Capter aussi la voix des autres';
-      $('#micNote').textContent=on?"Souffleur entend ton micro et le son de la visio : toute la discussion s'écrit, avec « Moi » pour ton micro et « Autre » pour la visio.":base()});
+      $('#micNote').textContent=on?"Sky-Transcript entend ton micro et le son de la visio : toute la discussion s'écrit, avec « Moi » pour ton micro et « Autre » pour la visio.":base()});
     bv.addEventListener('click',async()=>{if(d.visio){d.stopVisio();return}
       try{await d.addVisio();if(S.running&&!S.listening)micStart()}
       catch(e){const c=e&&e.code;$('#micNote').textContent=c==='no_audio'?"Aucun son partagé : recommence et coche « Partager aussi l'audio » dans la fenêtre du navigateur.":c==='cancelled'?'Partage annulé.'+AIDE:c==='not_granted'?'Micro refusé : autorise-le dans le navigateur puis recommence.':'La captation du son de la visio a échoué : réessaie.'}})}
@@ -170,8 +170,8 @@ use('dictation').then(d=>{dict=d;if(!d)return;
 
 /* ---- Micro ---- */
 /* Le navigateur n'accepte qu'une écoute à la fois : si un autre onglet écoute déjà, celui-ci attend sans rien dire. On le signale. */
-const bc=('BroadcastChannel' in window)?new BroadcastChannel('souffleur'):null;
-const OCCUPE="Le micro ne démarre pas : un autre onglet Souffleur écoute déjà. Ferme cet autre onglet (ou coupes-y le micro) et celui-ci démarrera tout seul.";
+const bc=('BroadcastChannel' in window)?new BroadcastChannel('sky-transcript'):null;
+const OCCUPE="Le micro ne démarre pas : un autre onglet Sky-Transcript écoute déjà. Ferme cet autre onglet (ou coupes-y le micro) et celui-ci démarrera tout seul.";
 if(bc)bc.onmessage=e=>{if(e.data==='qui-ecoute'&&S.listening)bc.postMessage('j-ecoute');if(e.data==='j-ecoute'&&S.micWait)$('#micNote').textContent=OCCUPE};
 let micTimer=null;
 function micStart(){if(!dict||S.micWait)return;S.micWait=true;micUI();
@@ -255,7 +255,7 @@ function md(t){const out=[];let list=[],table=[];
     else out.push('<p>'+inline(l)+'</p>')}
   flush();return out.join('')}
 async function ask(prompt,onText){
-  if(!sample)throw new Error("Claude est indisponible : vérifie que Claude Code est installé et connecté sur cet ordinateur, puis relance Souffleur.");
+  if(!sample)throw new Error("Claude est indisponible : vérifie que Claude Code est installé et connecté sur cet ordinateur, puis relance Sky-Transcript.");
   try{const r=await sample(prompt,{modelTier:'default',cache:false,onText:({text})=>onText(text||'')});onText(r.text||'');return r.text||''}
   catch(e){const c=e&&e.code;throw new Error(c==='rate_limited'?'Trop de demandes : attends une minute et recommence.':c==='not_granted'?'Accès à Claude refusé : reconnecte Claude Code (claude, puis /login).':'Erreur : '+((e&&e.message)||e))}}
 S.view='fr';S.translating=false;
