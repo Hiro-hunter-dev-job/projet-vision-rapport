@@ -52,7 +52,7 @@ test('renvoie la réponse de Claude au fil de l\'eau', async () => {
   try {
     const r = await post(s, { prompt: 'Bonjour', tier: 'quick' });
     assert.strictEqual(r.status, 200);
-    assert.match(r.text, /^INTENTION: .+\nRÉPONSE: .+\nVIGILANCE: —$/);
+    assert.match(r.text, /^## En bref\nRéponse de test\.\n\n## Décisions\n- Aucune décision prise$/);
   } finally { s.close(); }
 });
 

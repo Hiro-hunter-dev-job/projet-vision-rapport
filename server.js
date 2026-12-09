@@ -36,7 +36,7 @@ function findClaude() {
 
 /* ---- Le cerveau : une demande = un appel `claude -p`, texte renvoyé au fil de l'eau ---- */
 function fakeBrain(prompt, tier, onDelta) {
-  const parts = ['INTENTION: Être rassuré avant de ', "s'engager.\nRÉPONSE: Réponse de test.\n", 'VIGILANCE: —'];
+  const parts = ['## En bref\nRéponse ', 'de test.\n\n## Décisions\n', '- Aucune décision prise'];
   let i = 0;
   return {
     done: new Promise(resolve => { const t = setInterval(() => { onDelta(parts[i++]); if (i >= parts.length) { clearInterval(t); resolve(); } }, 5); }),

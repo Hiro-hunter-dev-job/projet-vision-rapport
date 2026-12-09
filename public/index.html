@@ -42,6 +42,8 @@ input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10
 #b-mic.on{background:var(--bad);border-color:var(--bad);color:#fff}
 #b-visio.on{background:var(--moi);border-color:var(--moi);color:#fff}
 .hintline{width:100%;font-size:13px;color:var(--mut)}
+/* Alerte du micro : collée en bas de l'écran, visible même quand la page a défilé jusqu'à la dernière phrase. */
+.alert{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bad);color:#fff;font-weight:600;padding:12px max(4vw,16px);box-shadow:0 -2px 10px rgba(0,0,0,.25)}
 .thead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 10px}.thead h2{font-size:26px;margin-right:auto}
 .thead button{min-height:40px;font-size:14px}
 /* Toute la transcription est visible : la page grandit avec la discussion, sans boîte qui défile. */
@@ -129,6 +131,7 @@ input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10
   </article>
 </section>
 </main>
+<div class="alert hide" id="micAlert" role="alert"></div>
 
 <script src="claude-local.js"></script>
 <script>
@@ -157,7 +160,11 @@ use('dictation').then(d=>{dict=d;if(!d)return;
   const base=()=>NOTE+(d.canVisio?AIDE:'');
   d.onPartial(({text})=>{S.partial=text||'';renderTr()});
   d.onFinal(({text,speaker})=>{S.partial='';hear(text||'',speaker)});
-  d.onState(({state})=>{S.listening=state==='listening';if(S.listening)S.micWait=false;micUI()});
+  d.onState(({state,reason,fragile})=>{S.listening=state==='listening';
+    if(S.listening){S.micWait=false;if(!fragile)micAlert('')}
+    else if(state==='retrying'){S.micWait=true;micAlert("Le micro n'écrit plus rien : la reconnaissance vocale ne répond pas (connexion internet coupée ?). Nouvel essai en cours, il repartira tout seul. En attendant, tape les phrases sous la transcription.")}
+    else if(reason&&S.running){S.micWait=false;micAlert(reason==='not_granted'?"Le micro s'est arrêté : le navigateur ne l'autorise plus. Autorise-le puis clique sur « Activer le micro ».":reason==='no_microphone'?"Le micro s'est arrêté : aucun micro détecté. Branche-en un puis clique sur « Activer le micro ».":"Le micro s'est arrêté. Clique sur « Activer le micro » pour le relancer.")}
+    micUI()});
   $('#b-mic').classList.remove('hide');$('#micNote').textContent=base();
   const sel=$('#f-lang');sel.value=d.lang||'fr-FR';sel.classList.remove('hide');sel.addEventListener('change',()=>d.setLang(sel.value));
   if(d.canVisio){const bv=$('#b-visio');bv.classList.remove('hide');
@@ -179,13 +186,15 @@ function micStart(){if(!dict||S.micWait)return;S.micWait=true;micUI();
   clearTimeout(micTimer);micTimer=setTimeout(()=>{if(S.micWait&&!S.listening&&$('#micNote').textContent!==OCCUPE)$('#micNote').textContent="Le micro tarde à démarrer. Le plus souvent, un autre onglet ou une autre fenêtre du navigateur utilise déjà la reconnaissance vocale : ferme-le, celui-ci démarrera tout seul. En attendant, tu peux taper les phrases sous la transcription."},8000);
   const p=dict.start();if(p&&p.then)p.then(()=>{S.micWait=false;micUI()},e=>{S.micWait=false;micUI();const c=String((e&&(e.code||e.message))||e);
     $('#micNote').textContent=c.includes('not_granted')?'Micro refusé : autorise-le dans le navigateur, ou tape les phrases sous la transcription.':c.includes('no_microphone')?'Aucun micro détecté : branche-en un, ou tape les phrases sous la transcription.':"Le micro ne s'est pas lancé : réessaie avec le bouton."})}
+// Alerte bien visible (bandeau en bas de l'écran et titre de l'onglet) quand le micro n'écrit plus pendant l'enregistrement.
+function micAlert(t){const a=$('#micAlert');a.textContent=t||'';a.classList.toggle('hide',!t);document.title=(t?'⚠ Micro arrêté · ':'')+'Sky-Transcript'}
 function micUI(){const b=$('#b-mic');b.classList.toggle('on',S.listening);b.textContent=S.listening?'Micro actif : couper':S.micWait?'Micro : démarrage…':'Activer le micro'}
-$('#b-mic').addEventListener('click',()=>{if(!dict)return;if(S.listening||S.micWait){S.micWait=false;dict.stop().catch(()=>{});micUI()}else micStart()});
+$('#b-mic').addEventListener('click',()=>{if(!dict)return;if(S.listening||S.micWait){S.micWait=false;micAlert('');dict.stop().catch(()=>{});micUI()}else micStart()});
 
 /* ---- Démarrer, arrêter, reprendre, recommencer ---- */
 function run(){S.running=true;S.t0=Date.now()-S.elapsed;clearInterval(tick);
   tick=setInterval(()=>{S.elapsed=Date.now()-S.t0;$('#clock').textContent=fmt(S.elapsed)},500);render();if(dict)micStart()}
-function stop(){if(S.running){S.elapsed=Date.now()-S.t0;S.running=false}clearInterval(tick);S.partial='';S.micWait=false;
+function stop(){if(S.running){S.elapsed=Date.now()-S.t0;S.running=false}clearInterval(tick);S.partial='';S.micWait=false;micAlert('');
   if(dict){dict.stop().catch(()=>{});if(dict.stopVisio)dict.stopVisio()}save();render()}
 $('#b-start').addEventListener('click',()=>{S.title=$('#f-title').value.trim();S.startedAt=Date.now();S.elapsed=0;S.segs=[];S.report='';S.reportEn='';sid=0;save();run()});
 $('#b-stop').addEventListener('click',stop);

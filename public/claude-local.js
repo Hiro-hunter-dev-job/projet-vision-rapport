@@ -75,14 +75,31 @@
     const emit = (k, p) => subs[k].forEach(f => { try { f(p); } catch (e) { console.error(e); } });
     let rec = null, want = false, pending = null, fails = 0, lang = 'fr-FR';
     try { lang = localStorage.getItem('souffleur.lang') || lang; } catch (e) { /* stockage indisponible */ }
+    let raison = null, stable = null;
     const settle = (ok, err) => { if (!pending) return; const p = pending; pending = null; ok ? p.res() : p.rej(err); };
-    const refuse = code => { want = false; const e = new Error(code); e.code = code; settle(false, e); };
+    const refuse = code => { want = false; raison = code; const e = new Error(code); e.code = code; settle(false, e); };
+    const repos = () => { const r = raison; raison = null; emit('state', r ? { state: 'idle', reason: r } : { state: 'idle' }); };
+    /* Une panne du service vocal (internet coupé, le plus souvent) ne doit jamais arrêter l'écoute en silence :
+       on réessaie tant que le micro est voulu, de plus en plus lentement, et on prévient la page dès la 3e panne d'affilée. */
+    function retenter() {
+      if (fails >= 3) emit('state', { state: 'retrying' });
+      setTimeout(() => {
+        if (!want) return repos();
+        try { boot(); } catch (e) { fails++; retenter(); }
+      }, fails < 3 ? 250 : Math.min(5000, 1000 * (fails - 2)));
+    }
 
     function boot() {
       rec = new SR(); rec.lang = lang; rec.continuous = true; rec.interimResults = true;
-      rec.onstart = () => { emit('state', { state: 'listening' }); settle(true); };
+      rec.onstart = () => {
+        emit('state', { state: 'listening', fragile: fails >= 3 }); settle(true);
+        // Après une série de pannes, l'écoute n'est jugée rétablie que si elle tient quelques secondes ou qu'une parole arrive.
+        clearTimeout(stable); const moi = rec;
+        if (fails) stable = setTimeout(() => { if (want && rec === moi && fails) { fails = 0; emit('state', { state: 'listening' }); } }, 4000);
+      };
       rec.onresult = e => {
-        fails = 0; let interim = '';
+        if (fails) { fails = 0; clearTimeout(stable); emit('state', { state: 'listening' }); }
+        let interim = '';
         const t = performance.now();
         if (debutPhrase == null) debutPhrase = t - 1500; // le premier mot arrive avec un peu de retard
         for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -97,10 +114,7 @@
         else if (e.error !== 'no-speech' && e.error !== 'aborted') fails++;
       };
       // Le navigateur coupe l'écoute tout seul après un silence : on la relance tant que le micro est voulu.
-      rec.onend = () => {
-        if (want && fails < 6) setTimeout(() => { if (!want) return emit('state', { state: 'idle' }); try { boot(); } catch (e) { refuse('error'); emit('state', { state: 'idle' }); } }, 250);
-        else { if (want) refuse('error'); emit('state', { state: 'idle' }); }
-      };
+      rec.onend = () => { clearTimeout(stable); if (want) retenter(); else repos(); };
       debutPhrase = null;
       if (mix) rec.start(mix.track); else rec.start();
     }
