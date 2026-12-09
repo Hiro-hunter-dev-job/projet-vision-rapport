@@ -67,7 +67,18 @@ La première fois, Chrome demande l'autorisation d'utiliser le micro : réponds 
 
 Clique sur **« Arrêter l'enregistrement »**. Le micro se coupe et la transcription reste affichée. Tu peux reprendre plus tard avec **« Reprendre l'enregistrement »**.
 
-### Étape 4 : faire le rapport
+### Étape 4 (facultative) : nettoyer la transcription
+
+La reconnaissance vocale écrit sans ponctuation et se trompe sur certains mots. Une fois l'enregistrement arrêté, clique sur **« Nettoyer la transcription »** : Claude relit chaque phrase, remet la ponctuation et les majuscules, et corrige les mots manifestement mal entendus.
+
+- Il n'ajoute rien, ne résume rien et ne reformule pas : il garde tes mots, même les hésitations.
+- Le texte d'origine est gardé. Survole une phrase pour le voir. **« Revenir au texte d'origine »** (deux clics) annule le nettoyage.
+- Pour une longue discussion, le nettoyage avance par paquets et affiche où il en est.
+- Une phrase que la reconnaissance vocale a coupée en deux lignes peut recevoir une ponctuation maladroite : reprends-la avec le crayon.
+
+**Les mots à connaître.** Au-dessus de la transcription, la case **« Mots à connaître »** reçoit les noms propres, les sigles et les termes de ton métier, séparés par des virgules (par exemple : Karim, Sky-Transcript, clôture annuelle). Claude les écrit alors correctement, dans le nettoyage comme dans le rapport, même si la reconnaissance vocale les a déformés. Tu les écris une fois : la liste sert à toutes tes discussions.
+
+### Étape 5 : faire le rapport
 
 1. Clique sur **« Faire le rapport »**. Il arrive en quelques secondes.
 2. Clique sur **« Traduire en anglais »** si tu veux la version anglaise. Deux onglets, Français et English, permettent de passer de l'une à l'autre.
@@ -76,7 +87,7 @@ Rien n'est rédigé tant que tu n'as pas cliqué : c'est toujours à ta demande.
 
 Tu peux refaire le rapport ou la traduction. Comme le nouveau remplace l'ancien, il faut cliquer deux fois sur « Refaire ».
 
-### Étape 5 : garder ou partager
+### Étape 6 : garder ou partager
 
 | Bouton | Ce qu'il fait |
 | --- | --- |
@@ -167,7 +178,7 @@ Si tu veux seulement passer à autre chose, utilise plutôt « Nouvelle discussi
 | --- | --- |
 | Le son du micro et de la visio | Chez Google (avec Chrome) ou Microsoft (avec Edge), qui le transforment en texte |
 | Le texte de la discussion | Il reste dans ton navigateur, sur ton ordinateur |
-| Le texte, au moment du rapport ou de la traduction | Chez Anthropic, l'éditeur de Claude, qui rédige le rapport |
+| Le texte, quand tu cliques sur « Nettoyer », « Faire le rapport » ou « Traduire » | Chez Anthropic, l'éditeur de Claude, qui fait le travail demandé |
 | Le son lui-même | Il n'est enregistré nulle part par Sky-Transcript |
 
 À retenir :
@@ -190,7 +201,7 @@ Si tu veux seulement passer à autre chose, utilise plutôt « Nouvelle discussi
 | « Claude est indisponible » | Claude Code n'est pas installé ou pas connecté : ouvre un terminal, tape `claude` puis `/login`, et relance Sky-Transcript |
 | « Trop de demandes » | Attends une minute et recommence |
 | La page ne s'ouvre pas | Vérifie que la fenêtre noire est toujours ouverte, puis va sur http://127.0.0.1:4173/ |
-| Des mots sont mal écrits | C'est normal : la reconnaissance vocale se trompe parfois. Corrige la phrase avec le crayon au bout de la ligne ; le rapport corrige aussi les erreurs évidentes et signale les passages douteux |
+| Des mots sont mal écrits | C'est normal : la reconnaissance vocale se trompe parfois. Utilise « Nettoyer la transcription » après l'arrêt, remplis « Mots à connaître », ou corrige une phrase avec le crayon au bout de la ligne ; le rapport corrige aussi les erreurs évidentes et signale les passages douteux |
 | J'ai rechargé la page | Rien n'est perdu : la discussion est toujours là. Clique sur « Reprendre l'enregistrement » |
 
 ## 12. Petit lexique

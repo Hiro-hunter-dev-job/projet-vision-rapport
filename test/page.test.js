@@ -16,9 +16,25 @@ const bin = findBrowser(process.env.NAVIGATEUR);
 const skip = !bin ? 'Chrome ou Edge introuvable' : typeof WebSocket !== 'function' ? 'Node 22 ou plus récent requis pour piloter le navigateur' : false;
 let server, browser, url, dlDir;
 
+// Faux Claude : un rapport fixe, ou, pour le nettoyage, une réponse ligne par ligne avec des pièges voulus.
+const demandes = [];
+function cerveau(prompt, tier, onDelta) {
+  demandes.push(prompt);
+  let texte = '## En bref\nRéponse de test.\n\n## Décisions\n- Aucune décision prise';
+  if (prompt.startsWith('Tu nettoies')) {
+    texte = prompt.split('Lignes :\n')[1].split('\n').map(l => {
+      const [n, ...r] = l.split('| '); const ligne = r.join('| ');
+      if (ligne.includes('oubliée')) return null;                                    // Claude saute une ligne
+      if (ligne.includes('inventée')) return n + '| ' + ligne + ' et patati'.repeat(20); // Claude brode
+      return n + '| ' + ligne.replace('carime', 'Karim').replace(/^./, c => c.toUpperCase()) + '.';
+    }).filter(Boolean).join('\n');
+  }
+  return { done: new Promise(r => setTimeout(() => { onDelta(texte); r(); }, 5)), cancel() {} };
+}
+
 test.before(async () => {
   if (skip) return;
-  server = createServer({ fake: true });
+  server = createServer({ brain: cerveau });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   url = 'http://127.0.0.1:' + server.address().port + '/';
   browser = await launch(bin);
@@ -176,6 +192,57 @@ test('corriger une phrase, la supprimer, dire qui a parlé', { skip }, async () 
   await p.reload();
   assert.deepStrictEqual(await rows(p), ['Martin | Première phrase', '— | phrase arrivée entre-temps']);
   assert.deepStrictEqual((await stored(p)).people, ['Martin', 'Julie']);
+  await p.close();
+});
+
+test('nettoyer la transcription : corrige, garde l\'origine, refuse les réponses douteuses', { skip }, async () => {
+  const p = await fresh();
+  await start(p);
+  await p.eval(`(() => { const i = document.querySelector('#f-terms'); i.value = ' Karim ; clôture annuelle '; i.dispatchEvent(new Event('change')); })()`);
+  await type(p, 'bonjour carime on commence');
+  await type(p, 'une ligne oubliée par claude');
+  await type(p, 'une ligne inventée');
+  assert.ok(await hidden(p, '#b-clean'), 'pas de nettoyage pendant l\'enregistrement');
+  await p.click('#b-stop');
+  demandes.length = 0;
+  await p.click('#b-clean');
+  await p.until(`document.querySelector('#tmsg').textContent.startsWith('Nettoyage terminé')`);
+  assert.match(await p.text('#tmsg'), /^Nettoyage terminé : 1 phrase corrigée\./);
+  assert.deepStrictEqual(await rows(p), ['— | Bonjour Karim on commence.', '— | une ligne oubliée par claude', '— | une ligne inventée']);
+  assert.match(demandes[0], /Mots à connaître[^\n]*: Karim, clôture annuelle\n/);
+  assert.strictEqual((await stored(p)).segs[0].orig, 'bonjour carime on commence');
+  assert.strictEqual(await p.eval(`document.querySelector('#segs .txt').title`), 'Avant nettoyage : bonjour carime on commence');
+  // Les mots à connaître partent aussi dans la consigne du rapport, et restent après rechargement.
+  await p.click('#b-report');
+  await p.until(`(JSON.parse(localStorage.getItem('souffleur.session')) || {}).report`);
+  assert.match(demandes[demandes.length - 1], /Mots à connaître[^\n]*: Karim, clôture annuelle\n/);
+  await p.reload();
+  await p.eval(`location.hash = 'discussion'`);
+  assert.strictEqual(await p.eval(`document.querySelector('#f-terms').value`), 'Karim, clôture annuelle');
+  assert.deepStrictEqual(await rows(p), ['— | Bonjour Karim on commence.', '— | une ligne oubliée par claude', '— | une ligne inventée']);
+  // Revenir au texte d'origine : deux clics.
+  await p.click('#b-orig');
+  assert.strictEqual((await rows(p))[0], '— | Bonjour Karim on commence.');
+  await p.click('#b-orig');
+  assert.deepStrictEqual(await rows(p), ['— | bonjour carime on commence', '— | une ligne oubliée par claude', '— | une ligne inventée']);
+  assert.strictEqual((await stored(p)).segs[0].orig, undefined);
+  assert.ok(await hidden(p, '#b-orig'));
+  await p.close();
+});
+
+test('nettoyer une longue transcription : par lots, toutes les phrases y passent', { skip }, async () => {
+  const p = await fresh();
+  await p.eval(`localStorage.setItem('souffleur.session', JSON.stringify({ title: 'Longue', startedAt: Date.now() - 600000, elapsed: 600000,
+    segs: Array.from({ length: 250 }, (_, i) => ({ id: i + 1, sp: null, text: 'phrase numéro ' + i, at: i * 2000 })), report: '', reportEn: '' }))`);
+  await p.reload();
+  demandes.length = 0;
+  await p.click('#b-clean');
+  await p.until(`document.querySelector('#tmsg').textContent.startsWith('Nettoyage terminé')`, 15000);
+  assert.strictEqual(demandes.length, 3, '250 phrases par lots de 120 : trois demandes');
+  assert.match(await p.text('#tmsg'), /^Nettoyage terminé : 250 phrases corrigées\./);
+  const lignes = await rows(p);
+  assert.strictEqual(lignes[0], '— | Phrase numéro 0.');
+  assert.strictEqual(lignes[249], '— | Phrase numéro 249.');
   await p.close();
 });
 

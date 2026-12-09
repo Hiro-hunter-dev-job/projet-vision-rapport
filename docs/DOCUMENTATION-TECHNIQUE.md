@@ -176,8 +176,10 @@ L'état vit dans l'objet `S`. La partie durable est écrite dans `localStorage` 
 ```
 
 - `sp` vaut `"moi"`, `"autre"` ou `null` : c'est ce que la mesure du son a trouvé, ou ce que l'utilisateur a choisi.
+- `orig`, facultatif, est le texte reconnu avant le nettoyage par Claude ; il n'existe que sur les phrases que le nettoyage a changées.
 - `name`, facultatif, est un prénom choisi à la main pour cette ligne ; il passe avant `sp` à l'affichage.
 - `people` est la liste des prénoms saisis dans « Personnes à distance » (12 au plus). Avec un seul prénom, les lignes `"autre"` sans `name` l'affichent.
+- Les mots à connaître sont gardés à part, sous la clé `souffleur.terms`, parce qu'ils servent à toutes les discussions ; le choix du mode haut-parleur sous `souffleur.hp`.
 - Les discussions rangées sont gardées chacune sous une clé `souffleur.archive.<startedAt>`, au même format.
 - `at` et `elapsed` sont en millisecondes depuis le début de l'enregistrement.
 - La langue de dictée est gardée à part, sous la clé `souffleur.lang`.
@@ -202,9 +204,23 @@ Tout ce qui efface ou remplace passe par `twice(bouton, libellé)` : le premier 
 
 Le crayon d'une ligne (`[data-edit]`) remplace le texte par un petit formulaire : enregistrer, annuler (ou Échap), supprimer en deux clics.
 
+### Nettoyage de la transcription
+
+`cleanTr()`, lancé par « Nettoyer la transcription » une fois l'enregistrement arrêté, envoie les phrases à Claude par lots de 120 (`LOT`), l'un après l'autre, au format `numéro| texte`. La consigne demande la ponctuation, les majuscules et la correction des mots manifestement mal reconnus, sans reformuler, résumer, ajouter ni supprimer ; elle transmet les mots à connaître.
+
+La réponse n'est jamais crue sur parole. Une ligne n'est remplacée que si :
+
+- elle revient avec son numéro (une ligne oubliée garde son texte) ;
+- la phrase n'a été ni modifiée ni supprimée par l'utilisateur pendant l'attente ;
+- sa longueur reste proche de l'original (entre 0,6 fois moins 5 caractères et 1,5 fois plus 20) : au-delà, c'est un résumé ou une réécriture, et l'original est gardé.
+
+Le texte d'avant est rangé dans `orig` et affiché au survol. « Revenir au texte d'origine » le rétablit partout. Si un lot échoue, les lots déjà faits restent appliqués et le message le dit. Une réponse sans aucune ligne au bon format est une erreur.
+
+Limite connue : le nettoyage ne déplace pas de mots d'une ligne à l'autre. Une phrase coupée en deux lignes par la reconnaissance vocale peut donc recevoir une ponctuation fausse en fin de ligne.
+
 ### Rapport et traduction
 
-`makeReport()` envoie une consigne unique à `/api/sample` : les règles (ne rien inventer, corriger les erreurs évidentes de reconnaissance, ne pas écrire les étiquettes entre crochets), la liste des personnes à distance si elle est remplie, les sept rubriques attendues, puis la transcription avec l'heure et l'étiquette de chaque ligne (Moi, Autre ou un prénom). `translate()` envoie le rapport français avec la consigne de garder la même mise en forme.
+`makeReport()` envoie une consigne unique à `/api/sample` : les règles (ne rien inventer, corriger les erreurs évidentes de reconnaissance, ne pas écrire les étiquettes entre crochets), la liste des personnes à distance et les mots à connaître s'ils sont remplis, les sept rubriques attendues, puis la transcription avec l'heure et l'étiquette de chaque ligne (Moi, Autre ou un prénom). `translate()` envoie le rapport français avec la consigne de garder la même mise en forme.
 
 Si l'utilisateur change de discussion pendant que Claude écrit, la réponse est ignorée : chaque appel retient le `startedAt` de départ et le compare à l'arrivée.
 
@@ -289,7 +305,8 @@ Le début de la phrase est l'instant du premier résultat provisoire, reculé de
 | Donnée | Destinataire | Quand |
 | --- | --- | --- |
 | Son du micro et de la visio | Service vocal du navigateur (Google pour Chrome, Microsoft pour Edge) | Tant que le micro est actif |
-| Transcription et titre | Anthropic, par Claude Code | Au clic sur « Faire le rapport » |
+| Transcription et mots à connaître | Anthropic, par Claude Code | Au clic sur « Nettoyer la transcription » |
+| Transcription, titre, prénoms et mots à connaître | Anthropic, par Claude Code | Au clic sur « Faire le rapport » |
 | Rapport français | Anthropic, par Claude Code | Au clic sur « Traduire en anglais » |
 | Polices | Google Fonts | Au chargement de la page |
 
@@ -297,7 +314,7 @@ Le son n'est ni enregistré ni stocké par l'application. Le serveur n'écrit au
 
 ## 8. Tests
 
-`npm test` lance 18 tests, avec Claude remplacé par une réponse fixe.
+`npm test` lance 20 tests, avec Claude remplacé par un faux.
 
 **Serveur** (`test/server.test.js`, 7 tests) :
 
@@ -309,12 +326,14 @@ Le son n'est ni enregistré ni stocké par l'application. Le serveur n'écrit au
 - transmission du code d'erreur ;
 - absence de Claude Code.
 
-**Page** (`test/page.test.js`, 11 tests) dans un vrai navigateur, sans fenêtre :
+**Page** (`test/page.test.js`, 13 tests) dans un vrai navigateur, sans fenêtre :
 
 - écriture des phrases dites ou tapées, et conservation après rechargement ;
 - panne du micro : alerte, puis reprise toute seule ;
 - micro refusé en cours de route ;
 - correction et suppression d'une phrase, étiquettes et prénoms ;
+- nettoyage de la transcription : correction, texte d'origine gardé, ligne oubliée ou réponse trop longue refusées, mots à connaître transmis ;
+- nettoyage d'une longue transcription par lots ;
 - rapport, traduction, deux clics pour les refaire ;
 - discussions précédentes : garder, rouvrir, supprimer ;
 - changement de discussion pendant la rédaction du rapport ;
@@ -341,7 +360,8 @@ Le son n'est ni enregistré ni stocké par l'application. Le serveur n'écrit au
 | Impression et PDF | Feuille d'impression testée automatiquement ; un PDF fabriqué par Chrome a été relu à l'œil (en-tête, encadré, tableau, rubriques) |
 | Vitesse sur une longue discussion | Mesurée avec 3 000 et 6 000 phrases simulées : 0,1 ms par mot entendu, 4 à 8 ms par phrase |
 | Dictée au vrai micro | Vérifiée dans une version antérieure ; la relance après erreur a changé depuis et n'a été rejouée qu'avec le micro simulé |
-| Mode haut-parleur | Test automatique dans Chrome et Edge : le micro est bien ouvert sans réduction du bruit ni annulation d'écho. Son effet sur une vraie voix de téléphone n'est pas vérifié |
+| Nettoyage de la transcription | Tests automatiques avec un faux Claude, plus un essai réel sur 9 phrases abîmées le 9 décembre 2026 : ponctuation remise, « carime » corrigé en « Karim », rien d'ajouté, réponse en 3 secondes. Pas essayé sur une vraie longue discussion |
+| Mode haut-parleur | Test automatique dans Chrome et Edge : le micro est bien ouvert sans réduction du bruit ni annulation d'écho. Essayé par l'utilisateur avec un téléphone : fonctionne « à peu près » |
 | Vraie réunion d'une heure ou plus au micro | Non vérifié : seul le service vocal réel dira s'il tient la durée |
 | Étiquettes « Moi » / « Autre » | Vérifiées avec une source de son simulée |
 | Partage réel du son d'une visio | Non vérifié : la fenêtre de partage du navigateur demande un choix humain |
@@ -350,7 +370,7 @@ Le son n'est ni enregistré ni stocké par l'application. Le serveur n'écrit au
 
 ## 10. Limites connues et pistes
 
-- **Qualité de la transcription** : elle dépend du service vocal du navigateur ; aucune ponctuation fiable, des mots erronés. Les phrases se corrigent à la main.
+- **Qualité de la transcription** : elle dépend du service vocal du navigateur ; aucune ponctuation fiable, des mots erronés. Le nettoyage par Claude et les mots à connaître la rattrapent après coup, pas pendant l'enregistrement ; les phrases se corrigent aussi à la main.
 - **Personnes à distance** : la mesure du son ne distingue que le micro et la visio. Les prénoms s'attribuent à la main. Les distinguer automatiquement demanderait un service de reconnaissance avec séparation des voix, ou l'import de la transcription de l'outil de visio.
 - **Latence** : chaque demande démarre un processus Claude Code, soit environ 2 secondes avant le premier mot.
 - **Taille** : `localStorage` est limité à quelques mégaoctets par origine, pour la discussion en cours et toutes les discussions rangées. C'est assez pour des dizaines de longues discussions en texte ; la page prévient si l'écriture échoue. Passer à IndexedDB lèverait cette limite.

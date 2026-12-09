@@ -63,6 +63,7 @@ input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10
 .rep{padding-block:28px 56px}
 .rep .head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}.rep .head h2{font-size:34px;margin-right:auto}
 .rmsg{color:var(--bad);font-weight:600;margin:0 0 12px}
+#tmsg{font-size:14px;color:var(--mut);margin:0 0 12px}#tmsg.bad{color:var(--bad);font-weight:600}
 /* Le rapport se lit comme une feuille : en-tête, l'essentiel en encadré, puis les rubriques. */
 .sheet{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:clamp(20px,4vw,44px);box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .sh{border-bottom:2px solid var(--vel);padding-bottom:16px;margin-bottom:8px}
@@ -124,9 +125,12 @@ input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10
       <button id="b-new" title="Efface cette discussion pour de bon">Réinitialiser</button>
       <div class="hintline" id="micNote">Le micro marche dans Chrome ou Edge, sur Mac comme sur Windows. Ici, tape les phrases dans la case sous la transcription.</div>
     </div>
-    <div class="thead"><h2 id="t-title">Transcription</h2><button id="b-copyt">Copier</button><button id="b-dlt">Télécharger</button></div>
+    <div class="thead"><h2 id="t-title">Transcription</h2><button id="b-clean" class="hide" title="Claude relit la transcription : ponctuation et mots mal entendus. Le texte d'origine est gardé.">Nettoyer la transcription</button><button id="b-orig" class="hide">Revenir au texte d'origine</button><button id="b-copyt">Copier</button><button id="b-dlt">Télécharger</button></div>
+    <p id="tmsg" class="hide" role="status"></p>
     <div class="people"><label for="f-people">Personnes à distance (prénoms séparés par des virgules)</label><input id="f-people" autocomplete="off" placeholder="Par exemple : Martin, Julie">
       <small>L'application ne reconnaît pas les voix. Avec un seul prénom, les lignes « Autre » prennent ce prénom. Avec plusieurs, touche l'étiquette d'une ligne pour choisir qui a parlé.</small></div>
+    <div class="people"><label for="f-terms">Mots à connaître (noms, sigles, termes du métier, séparés par des virgules)</label><input id="f-terms" autocomplete="off" placeholder="Par exemple : Karim, Sky-Transcript, clôture annuelle">
+      <small>Claude écrit ces mots correctement quand il nettoie la transcription et rédige le rapport. La liste sert à toutes les discussions.</small></div>
     <div class="tr" id="tr"><div id="segs"></div>
       <div class="seg partial hide" id="partial"><span class="who">…</span><time>…</time><span id="partialTxt"></span></div>
       <p class="empty" id="trEmpty"></p></div>
@@ -169,7 +173,7 @@ function load(d){blank();if(!d||!d.startedAt)return false;
   S.title=String(d.title||'');S.startedAt=+d.startedAt;S.elapsed=+d.elapsed||0;
   S.segs=Array.isArray(d.segs)?d.segs.filter(s=>s&&typeof s.text==='string'):[];
   S.report=String(d.report||'');S.reportEn=String(d.reportEn||'');S.people=names(Array.isArray(d.people)?d.people.join(','):'');
-  sid=S.segs.reduce((a,s)=>Math.max(a,+s.id||0),0);S.segs.forEach(s=>{if(!(+s.id>0))s.id=++sid;if(s.name!=null)s.name=String(s.name)});
+  sid=S.segs.reduce((a,s)=>Math.max(a,+s.id||0),0);S.segs.forEach(s=>{if(!(+s.id>0))s.id=++sid;if(s.name!=null)s.name=String(s.name);if(s.orig!=null)s.orig=String(s.orig)});
   S.elapsed=Math.max(S.elapsed,S.segs.length?+S.segs[S.segs.length-1].at||0:0);return true}
 try{load(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){blank()}
 const elapsed=()=>S.running?Date.now()-S.t0:S.elapsed;
@@ -240,7 +244,7 @@ function twice(b,label){const a=arms.get(b);
   if(a){clearTimeout(a.t);arms.delete(b);b.classList.remove('danger');b.textContent=a.o;return true}
   const o=b.textContent;b.classList.add('danger');b.textContent=label;
   arms.set(b,{o,t:setTimeout(()=>{arms.delete(b);b.classList.remove('danger');b.textContent=o},5000)});return false}
-function leave(){blank();$('#f-title').value='';render();renderReport()}
+function leave(){blank();tmsg('');$('#f-title').value='';render();renderReport()}
 // « Nouvelle discussion » garde celle-ci dans les discussions précédentes.
 $('#b-archive').addEventListener('click',()=>{stop();
   if(S.segs.length||S.report){try{localStorage.setItem(ARCH+S.startedAt,JSON.stringify(snapshot()))}catch(e){$('#status').textContent=PLEIN;return}}
@@ -260,14 +264,14 @@ function renderHist(){const list=archives();$('#hist').classList.toggle('hide',!
 $('#histList').addEventListener('click',e=>{const row=e.target.closest('[data-k]');if(!row)return;const k=row.dataset.k;
   if(e.target.closest('[data-drop]')){if(!twice(e.target.closest('[data-drop]'),'Cliquer encore pour supprimer'))return;try{localStorage.removeItem(k)}catch(e){}renderHist();return}
   if(e.target.closest('[data-open]')){let d=null;try{d=JSON.parse(localStorage.getItem(k))}catch(e){}
-    if(!load(d))return renderHist();
+    if(!load(d))return renderHist();tmsg('');
     try{localStorage.setItem(KEY,JSON.stringify(snapshot()));localStorage.removeItem(k)}catch(e){$('#status').textContent=PLEIN}
     render();renderReport()}});
 
 /* ---- Transcription ---- */
 // L'étiquette d'une ligne : un prénom choisi à la main, sinon Moi / Autre. Avec un seul prénom saisi, « Autre » prend ce prénom.
 const lab=s=>s.name||(s.sp==='autre'&&S.people.length===1?S.people[0]:WHO[s.sp])||'';
-const segHtml=s=>`<div class="seg ${s.name?'autre':s.sp||''}" data-id="${s.id}"><button class="who" data-who title="Changer qui parle">${esc(lab(s)||'—')}</button><time>${fmt(s.at)}</time><span class="txt">${esc(s.text)}</span><button class="edit" data-edit title="Corriger ou supprimer cette phrase" aria-label="Corriger ou supprimer cette phrase">✎</button></div>`;
+const segHtml=s=>`<div class="seg ${s.name?'autre':s.sp||''}" data-id="${s.id}"><button class="who" data-who title="Changer qui parle">${esc(lab(s)||'—')}</button><time>${fmt(s.at)}</time><span class="txt"${s.orig!=null?' title="Avant nettoyage : '+esc(s.orig)+'"':''}>${esc(s.text)}</span><button class="edit" data-edit title="Corriger ou supprimer cette phrase" aria-label="Corriger ou supprimer cette phrase">✎</button></div>`;
 const segBox=id=>$('#segs').querySelector('[data-id="'+id+'"]');
 /* On suit la dernière phrase seulement si on était déjà en bas de page : remonter pour relire ne fait pas sauter l'écran. */
 const de=document.documentElement;
@@ -292,10 +296,61 @@ $('#tr').addEventListener('click',e=>{const row=e.target.closest('[data-id]');if
     const i=row.querySelector('.ed input');i.focus();i.setSelectionRange(i.value.length,i.value.length);return}
   if(e.target.closest('[data-cancel]')){row.outerHTML=segHtml(s);return}
   if(e.target.closest('[data-del]')){if(!twice(e.target.closest('[data-del]'),'Cliquer encore pour supprimer'))return;
-    S.segs.splice(S.segs.indexOf(s),1);save();row.remove();emptyNote()}});
+    S.segs.splice(S.segs.indexOf(s),1);save();row.remove();emptyNote();cleanUI()}});
 $('#tr').addEventListener('submit',e=>{const f=e.target.closest('.ed');if(!f)return;e.preventDefault();const row=f.closest('[data-id]'),s=S.segs.find(x=>x.id===+row.dataset.id);if(!s)return;
   const t=f.querySelector('input').value.trim();if(t){s.text=t;save()}row.outerHTML=segHtml(s)});
 $('#tr').addEventListener('keydown',e=>{if(e.key!=='Escape')return;const row=e.target.closest('.seg.editing'),s=row&&S.segs.find(x=>x.id===+row.dataset.id);if(s)row.outerHTML=segHtml(s)});
+/* ---- Nettoyer la transcription : Claude remet la ponctuation et corrige les mots mal entendus, seulement sur demande ---- */
+// Les mots à connaître servent à toutes les discussions : ils sont gardés à part.
+const TKEY='souffleur.terms';
+const termList=t=>[...new Set(String(t).split(/[,;\n]/).map(x=>x.trim().slice(0,40)).filter(Boolean))].slice(0,80);
+let terms=[];try{terms=termList(localStorage.getItem(TKEY)||'')}catch(e){}
+$('#f-terms').value=terms.join(', ');
+$('#f-terms').addEventListener('change',e=>{terms=termList(e.target.value);e.target.value=terms.join(', ');try{localStorage.setItem(TKEY,terms.join(', '))}catch(e){}});
+const termsLine=()=>terms.length?'\nMots à connaître, à écrire exactement ainsi quand ils sont dits, même déformés par la reconnaissance vocale : '+terms.join(', '):'';
+function tmsg(t,bad){const m=$('#tmsg');m.textContent=t||'';m.classList.toggle('hide',!t);m.classList.toggle('bad',!!bad)}
+function cleanUI(){const idle=!S.running&&!S.busy;
+  $('#b-clean').classList.toggle('hide',S.running||!S.segs.length);$('#b-clean').disabled=!idle;
+  $('#b-orig').classList.toggle('hide',S.running||!S.segs.some(s=>s.orig!=null));$('#b-orig').disabled=!idle}
+const LOT=120; // phrases envoyées à Claude en une fois : assez peu pour que la réponse arrive bien avant le délai du serveur
+async function cleanTr(){if(S.busy||S.running||!S.segs.length)return;
+  const id=S.startedAt,todo=S.segs.slice();let done=0,changed=0;S.busy=true;cleanUI();
+  try{for(let i=0;i<todo.length;i+=LOT){
+      tmsg('Nettoyage en cours : '+done+' / '+todo.length+' phrase'+(todo.length>1?'s':'')+'…');
+      const lot=todo.slice(i,i+LOT),sent=lot.map(s=>s.text);
+      const out=await ask(`Tu nettoies la transcription automatique d'une discussion, ligne par ligne.
+
+Pour chaque ligne :
+- ajoute la ponctuation et les majuscules ;
+- corrige les mots manifestement mal reconnus par la reconnaissance vocale (homophones, mots coupés, noms propres), en t'aidant du contexte.
+
+Règles :
+- Ne reformule pas, ne résume pas, n'ajoute rien, ne supprime rien : garde les mots de la personne, même ses hésitations.
+- Si tu n'es pas sûr d'un mot, laisse-le tel quel.
+- Une phrase peut continuer sur la ligne suivante : ne déplace aucun mot d'une ligne à l'autre. Si une ligne est la suite de la précédente, ne lui mets pas de majuscule au début.
+- Garde les nombres comme ils sont écrits : « onze » reste « onze », « 11 » reste « 11 ».
+- Garde la langue de chaque ligne.${termsLine()}
+
+Réponds avec exactement le même nombre de lignes, dans le même ordre, au même format « numéro| texte », et rien d'autre.
+
+Lignes :
+${lot.map((s,k)=>(k+1)+'| '+s.text.replace(/\s+/g,' ')).join('\n')}`,()=>{});
+      if(S.startedAt!==id)return; // on a changé de discussion pendant que Claude écrivait
+      const got=new Map();for(const l of out.split('\n')){const m=l.match(/^\s*(\d+)\s*\|\s?(.*)$/);if(m)got.set(+m[1],m[2].trim())}
+      if(!got.size)throw new Error("Claude n'a pas répondu au bon format : réessaie.");
+      lot.forEach((s,k)=>{const t=got.get(k+1);
+        // Garde-fous : ligne absente, phrase modifiée ou supprimée entre-temps, texte trop allongé ou trop raccourci (réécriture ou résumé) : on garde ce qu'on avait.
+        if(!t||t===s.text||s.text!==sent[k]||!S.segs.includes(s))return;
+        if(t.length>s.text.length*1.5+20||t.length<s.text.length*0.6-5)return;
+        if(s.orig==null)s.orig=s.text;s.text=t;changed++;
+        const row=segBox(s.id);if(row&&!row.classList.contains('editing'))row.outerHTML=segHtml(s)});
+      save();done+=lot.length}
+    tmsg(changed?'Nettoyage terminé : '+changed+' phrase'+(changed>1?'s corrigées':' corrigée')+". Survole une phrase pour voir son texte d'origine.":'Nettoyage terminé : rien à corriger.')}
+  catch(e){if(S.startedAt===id)tmsg(e.message+(changed?' Le début de la transcription a déjà été nettoyé.':''),true)}
+  finally{S.busy=false;cleanUI();renderReport()}}
+$('#b-clean').addEventListener('click',cleanTr);
+$('#b-orig').addEventListener('click',e=>{if(S.busy||!twice(e.currentTarget,"Cliquer encore pour revenir au texte d'origine"))return;
+  S.segs.forEach(s=>{if(s.orig!=null){s.text=s.orig;delete s.orig}});save();renderTr();cleanUI();tmsg("Texte d'origine rétabli.")});
 const asText=()=>S.segs.map(s=>`[${fmt(s.at)}] ${lab(s)?lab(s)+' : ':''}${s.text}`).join('\n');
 const headLine=()=>`${S.title||'Discussion'} · ${new Date(S.startedAt).toLocaleDateString('fr-FR')} ${new Date(S.startedAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} · durée ${fmt(elapsed())} · ${S.segs.length} phrase${S.segs.length>1?'s':''}`;
 
@@ -308,7 +363,7 @@ function render(){const has=!!S.startedAt;
   $('#b-visio').classList.toggle('hide',!dict||!dict.canVisio||!S.running);$('#b-hp').classList.toggle('hide',!dict||!dict.canRaw||!S.running);$('#micNote').classList.toggle('hide',!S.running);
   $('#t-title').textContent=S.title||'Transcription';$('#f-people').value=S.people.join(', ');if(!has)renderHist();
   $('#status').textContent=!has?"Écrit toute la discussion en direct, la garde, puis en fait le rapport en français et en anglais.":S.running?'Enregistrement en cours'+(S.title?' : '+S.title:''):'Enregistrement arrêté'+(S.title?' : '+S.title:'')+'. La transcription reste ici tant que tu ne cliques pas sur « Réinitialiser ».';
-  micUI();renderTr()}
+  micUI();renderTr();cleanUI()}
 
 /* ---- Copier, télécharger ---- */
 function flash(b,t){const o=b.dataset.o||(b.dataset.o=b.textContent);b.textContent=t;setTimeout(()=>{b.textContent=o},1600)}
@@ -373,7 +428,7 @@ Règles :
 - Phrases courtes, mots simples, pas de formule creuse.
 - Pas de titre principal, pas de phrase d'introduction ni de conclusion.
 
-Titre de l'échange : ${S.title||'non précisé'}${S.people.length?'\nPersonnes à distance indiquées par l\'utilisateur : '+S.people.join(', '):''}
+Titre de l'échange : ${S.title||'non précisé'}${S.people.length?'\nPersonnes à distance indiquées par l\'utilisateur : '+S.people.join(', '):''}${termsLine()}
 
 Écris en français, en Markdown, avec exactement ces rubriques, dans cet ordre :
 ## En bref
