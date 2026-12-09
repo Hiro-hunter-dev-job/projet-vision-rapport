@@ -9,21 +9,24 @@ projet-vision-rapport/
 ├── .gitattributes               Fins de ligne : LF pour .command, CRLF pour .bat
 ├── .gitignore                   Fichiers jamais envoyés sur git (node_modules, .env, journaux)
 ├── README.md                    Présentation rapide et mode d'emploi court
-├── Sky-Transcript.bat                Lanceur Windows (double-clic)
-├── Sky-Transcript.command            Lanceur Mac (double-clic)
+├── Sky-Transcript.bat           Lanceur Windows (double-clic)
+├── Sky-Transcript.command       Lanceur Mac (double-clic)
 ├── package.json                 Nom, version, scripts « start » et « test » ; aucune dépendance
 ├── server.js                    Serveur local : sert la page et relaie les demandes à Claude Code
 ├── docs/
 │   ├── GUIDE-UTILISATEUR.md     Guide pour tout le monde
 │   └── DOCUMENTATION-TECHNIQUE.md   Ce document
+├── outils/
+│   └── navigateur.js            Pilote Chrome ou Edge sans fenêtre, pour les tests de la page
 ├── public/                      Tout ce que le navigateur reçoit
 │   ├── index.html               La page : interface, état, transcription, rapport, traduction
 │   └── claude-local.js          Lien avec Claude (rapport) et avec le micro et la visio (dictée)
 └── test/
+    ├── page.test.js             Tests automatiques de la page, dans un vrai navigateur
     └── server.test.js           Tests automatiques du serveur
 ```
 
-Il n'y a pas de dossier `node_modules`, pas de fichier de configuration caché et pas d'étape de compilation : ces douze fichiers sont toute l'application. Le dossier `.git/`, créé par git, n'est pas montré.
+Il n'y a pas de dossier `node_modules`, pas de fichier de configuration caché et pas d'étape de compilation : ces quatorze fichiers sont toute l'application. Le dossier `.git/`, créé par git, n'est pas montré.
 
 Ce qui n'est **pas** dans le dossier : les discussions, les rapports et les traductions. Ils sont gardés dans le navigateur de l'utilisateur (voir le chapitre 5).
 
@@ -60,12 +63,14 @@ Le serveur n'a aucun état : il sert des fichiers et relaie des demandes.
 
 ## 2. Les fichiers de code
 
-| Fichier | Taille | Rôle |
-| --- | --- | --- |
-| `server.js` | 189 lignes | Serveur HTTP : fichiers statiques, `/api/health`, `/api/sample` |
-| `public/index.html` | 336 lignes | Interface, état, rendu, consignes envoyées à Claude |
-| `public/claude-local.js` | 125 lignes | Fournit `window.claude.use('sample')` et `window.claude.use('dictation')` |
-| `test/server.test.js` | 87 lignes | Tests du serveur (`node --test`) |
+| Fichier | Rôle |
+| --- | --- |
+| `server.js` | Serveur HTTP : fichiers statiques, `/api/health`, `/api/sample` |
+| `public/index.html` | Interface, état, rendu, consignes envoyées à Claude |
+| `public/claude-local.js` | Fournit `window.claude.use('sample')` et `window.claude.use('dictation')` |
+| `test/server.test.js` | Tests du serveur (`node --test`) |
+| `test/page.test.js` | Tests de la page dans Chrome ou Edge sans fenêtre |
+| `outils/navigateur.js` | Lance le navigateur avec un profil temporaire, le pilote par le protocole DevTools, simule le micro |
 
 ## 3. Prérequis et lancement
 
@@ -75,7 +80,7 @@ Le serveur n'a aucun état : il sert des fichiers et relaie des demandes.
 
 ```bash
 npm start          # lance le serveur et ouvre le navigateur
-npm test           # tests du serveur
+npm test           # tests du serveur et de la page
 node server.js --no-open   # sans ouvrir le navigateur
 ```
 
@@ -154,20 +159,25 @@ Un seul fichier : HTML, CSS et JavaScript sans bibliothèque. Deux vues, piloté
 
 ### État et stockage
 
-L'état vit dans l'objet `S`. La partie durable est écrite dans `localStorage` sous la clé `souffleur.session` à chaque phrase, à l'arrêt, après le rapport, après la traduction et à la fermeture de la page.
+L'état vit dans l'objet `S`. La partie durable est écrite dans `localStorage` sous la clé `souffleur.session` à chaque phrase, à chaque correction, à l'arrêt, après le rapport, après la traduction et à la fermeture de la page. Les clés gardent le préfixe `souffleur`, ancien nom de l'application : les renommer ferait disparaître les discussions déjà enregistrées.
 
 ```json
 {
   "title": "Point projet",
   "startedAt": 1796739950000,
   "elapsed": 754000,
-  "segs": [ { "id": 1, "sp": "moi", "text": "Bonjour.", "at": 1200 } ],
+  "segs": [ { "id": 1, "sp": "moi", "text": "Bonjour.", "at": 1200 },
+            { "id": 2, "sp": "autre", "name": "Julie", "text": "Bonjour.", "at": 3400 } ],
   "report": "## En bref\n…",
-  "reportEn": "## In brief\n…"
+  "reportEn": "## In brief\n…",
+  "people": [ "Martin", "Julie" ]
 }
 ```
 
-- `sp` vaut `"moi"`, `"autre"` ou `null`.
+- `sp` vaut `"moi"`, `"autre"` ou `null` : c'est ce que la mesure du son a trouvé, ou ce que l'utilisateur a choisi.
+- `name`, facultatif, est un prénom choisi à la main pour cette ligne ; il passe avant `sp` à l'affichage.
+- `people` est la liste des prénoms saisis dans « Personnes à distance » (12 au plus). Avec un seul prénom, les lignes `"autre"` sans `name` l'affichent.
+- Les discussions rangées sont gardées chacune sous une clé `souffleur.archive.<startedAt>`, au même format.
 - `at` et `elapsed` sont en millisecondes depuis le début de l'enregistrement.
 - La langue de dictée est gardée à part, sous la clé `souffleur.lang`.
 - `localStorage` est propre à l'origine : `http://127.0.0.1:4173` et `http://localhost:4173` ont deux mémoires distinctes.
@@ -181,13 +191,21 @@ Au chargement, une discussion trouvée en mémoire est affichée à l'arrêt ; l
 | Démarrer | gestionnaire de `#b-start`, puis `run()` | Crée la session, lance le chrono et le micro |
 | Arrêter | `stop()` | Fige `elapsed`, coupe le micro et la captation, sauvegarde |
 | Reprendre | `run()` | Repart de `elapsed` |
+| Nouvelle discussion | gestionnaire de `#b-archive` | Copie la session sous sa clé d'archive puis vide la session courante ; une discussion vide n'est pas gardée |
+| Ouvrir une ancienne | gestionnaire de `#histList`, `load()` | L'archive redevient la session courante, à l'arrêt |
 | Réinitialiser | gestionnaire de `#b-new` | Deux clics en moins de 5 s ; supprime la clé de stockage |
 
-`hear(text, speaker)` ajoute une phrase si l'enregistrement est en cours. `renderTr()` redessine toute la transcription et ne fait défiler la page que si l'utilisateur était déjà en bas.
+Tout ce qui efface ou remplace passe par `twice(bouton, libellé)` : le premier clic arme le bouton (rouge, 5 secondes), le second agit.
+
+`hear(text, speaker)` ajoute une phrase si l'enregistrement est en cours. Pendant l'enregistrement, seule la ligne concernée est touchée dans la page : `hear()` ajoute une ligne, `renderPartial()` met à jour la phrase en cours, un clic sur une étiquette ou le crayon ne réécrit que sa ligne. `renderTr()`, qui redessine tout, ne sert qu'au chargement, à l'arrêt et au changement de discussion. Avant ce changement, tout était redessiné à chaque mot entendu : 91 ms par mot avec 3 000 phrases, contre 0,1 ms maintenant (mesure dans Chrome sans fenêtre). `follow()` ne fait défiler la page que si l'utilisateur était déjà en bas.
+
+Le crayon d'une ligne (`[data-edit]`) remplace le texte par un petit formulaire : enregistrer, annuler (ou Échap), supprimer en deux clics.
 
 ### Rapport et traduction
 
-`makeReport()` envoie une consigne unique à `/api/sample` : les règles (ne rien inventer, corriger les erreurs évidentes de reconnaissance, ne pas écrire les étiquettes entre crochets), les sept rubriques attendues, puis la transcription avec l'heure et l'étiquette de chaque ligne. `translate()` envoie le rapport français avec la consigne de garder la même mise en forme.
+`makeReport()` envoie une consigne unique à `/api/sample` : les règles (ne rien inventer, corriger les erreurs évidentes de reconnaissance, ne pas écrire les étiquettes entre crochets), la liste des personnes à distance si elle est remplie, les sept rubriques attendues, puis la transcription avec l'heure et l'étiquette de chaque ligne (Moi, Autre ou un prénom). `translate()` envoie le rapport français avec la consigne de garder la même mise en forme.
+
+Si l'utilisateur change de discussion pendant que Claude écrit, la réponse est ignorée : chaque appel retient le `startedAt` de départ et le compare à l'arrivée.
 
 La réponse est du Markdown, affiché pendant qu'il arrive par `md()`, un petit convertisseur maison qui gère les titres, les puces, le gras et les tableaux. Tout le texte passe par `esc()` avant insertion dans la page.
 
@@ -215,11 +233,20 @@ Enveloppe `SpeechRecognition` (ou `webkitSpeechRecognition`), avec `continuous` 
 | Membre | Rôle |
 | --- | --- |
 | `start()`, `stop()` | Promesses ; `start()` échoue avec `not_granted` ou `no_microphone` |
-| `onPartial`, `onFinal`, `onState` | Texte provisoire, phrase finale `{ text, speaker }`, état `listening` ou `idle` |
+| `onPartial`, `onFinal`, `onState` | Texte provisoire, phrase finale `{ text, speaker }`, état `listening`, `retrying` ou `idle` |
 | `setLang(code)`, `lang` | Langue de reconnaissance |
 | `canVisio`, `addVisio()`, `stopVisio()`, `onVisio`, `visio` | Captation du son de la visio |
 
-Le navigateur arrête l'écoute de lui-même après un silence. Tant que le micro est voulu, `onend` relance une nouvelle écoute après 250 ms ; au bout de 6 erreurs sans résultat, la relance s'arrête.
+Le navigateur arrête l'écoute de lui-même après un silence. Tant que le micro est voulu, `onend` relance une nouvelle écoute après 250 ms.
+
+En cas de panne du service vocal (internet coupé, le plus souvent), la relance ne s'arrête jamais d'elle-même :
+
+- à partir de la 3e erreur d'affilée, l'état `retrying` est émis et l'attente entre deux essais passe de 1 à 5 secondes ;
+- la page affiche alors un bandeau d'alerte fixé en bas de l'écran (`#micAlert`) et préfixe le titre de l'onglet par ⚠ ;
+- l'écoute est jugée rétablie quand une parole arrive ou qu'elle tient 4 secondes sans erreur : l'état `listening` est émis sans la marque `fragile`, et l'alerte disparaît ;
+- un refus du micro ou un micro absent arrête l'écoute et émet `idle` avec `reason` (`not_granted`, `no_microphone`), que la page affiche aussi dans le bandeau.
+
+Avant ce changement, la relance s'arrêtait après 6 erreurs sans aucun message : le chrono tournait, plus rien ne s'écrivait.
 
 ### Captation du son de la visio
 
@@ -258,7 +285,9 @@ Le son n'est ni enregistré ni stocké par l'application. Le serveur n'écrit au
 
 ## 8. Tests
 
-`npm test` lance 7 tests sur le serveur, avec Claude remplacé par une réponse fixe :
+`npm test` lance 17 tests, avec Claude remplacé par une réponse fixe.
+
+**Serveur** (`test/server.test.js`, 7 tests) :
 
 - service de la page et des fichiers statiques ;
 - refus de sortir de `public/` ;
@@ -268,26 +297,48 @@ Le son n'est ni enregistré ni stocké par l'application. Le serveur n'écrit au
 - transmission du code d'erreur ;
 - absence de Claude Code.
 
-La page et la dictée n'ont pas de tests automatiques. Elles ont été vérifiées à la main dans Chrome 157 sous Windows.
+**Page** (`test/page.test.js`, 10 tests) dans un vrai navigateur, sans fenêtre :
+
+- écriture des phrases dites ou tapées, et conservation après rechargement ;
+- panne du micro : alerte, puis reprise toute seule ;
+- micro refusé en cours de route ;
+- correction et suppression d'une phrase, étiquettes et prénoms ;
+- rapport, traduction, deux clics pour les refaire ;
+- discussions précédentes : garder, rouvrir, supprimer ;
+- changement de discussion pendant la rédaction du rapport ;
+- boutons « Télécharger » ;
+- feuille d'impression et fabrication du PDF ;
+- vitesse avec 3 000 phrases.
+
+`outils/navigateur.js` lance Chrome (ou Edge) avec `--headless=new` et un profil temporaire, puis le pilote par le protocole DevTools à travers le `WebSocket` intégré à Node : aucune dépendance. Le profil temporaire garantit que les tests ne voient ni les discussions ni le micro de l'utilisateur. La reconnaissance vocale est remplacée par un faux (`window.__sr`) que le test commande : `dire(texte)`, `couper(erreur)`, `panne`.
+
+- Choisir le navigateur : `NAVIGATEUR=edge npm test` ou `NAVIGATEUR=chrome npm test` ; `BROWSER_BIN` donne un chemin précis.
+- Sans Chrome ni Edge, ou avec Node plus ancien que 22, les tests de la page sont sautés ; ceux du serveur tournent toujours.
 
 ## 9. État des vérifications
 
+État au 9 décembre 2026.
+
 | Point | État |
 | --- | --- |
-| Serveur, rapport, traduction, persistance, réinitialisation | Vérifié dans Chrome sous Windows |
-| Dictée au micro | Vérifiée dans une version antérieure de la page ; même code |
+| Serveur | Tests automatiques |
+| Écriture, conservation, correction, prénoms, historique, rapport, traduction, confirmations | Tests automatiques dans Chrome et Edge sous Windows, micro simulé |
+| Alerte et reprise après une panne du micro | Tests automatiques avec une panne simulée ; pas essayé avec une vraie coupure d'internet |
+| Boutons « Télécharger » | Tests automatiques dans Chrome et Edge |
+| Impression et PDF | Feuille d'impression testée automatiquement ; un PDF fabriqué par Chrome a été relu à l'œil (en-tête, encadré, tableau, rubriques) |
+| Vitesse sur une longue discussion | Mesurée avec 3 000 et 6 000 phrases simulées : 0,1 ms par mot entendu, 4 à 8 ms par phrase |
+| Dictée au vrai micro | Vérifiée dans une version antérieure ; la relance après erreur a changé depuis et n'a été rejouée qu'avec le micro simulé |
+| Vraie réunion d'une heure ou plus au micro | Non vérifié : seul le service vocal réel dira s'il tient la durée |
 | Étiquettes « Moi » / « Autre » | Vérifiées avec une source de son simulée |
-| Partage réel du son d'une visio | Non vérifié |
-| Mac, Edge, Firefox | Non vérifié |
-| Impression et PDF | Non vérifié |
-| Boutons « Télécharger » | Non vérifiés |
-| Discussion de plus de quelques minutes | Non vérifié |
+| Partage réel du son d'une visio | Non vérifié : la fenêtre de partage du navigateur demande un choix humain |
+| Mac | Non vérifié |
+| Firefox (page sans micro) | Non vérifié |
 
 ## 10. Limites connues et pistes
 
-- **Qualité de la transcription** : elle dépend du service vocal du navigateur ; aucune ponctuation fiable, des mots erronés.
-- **Personnes à distance** : toutes étiquetées « Autre ». Les distinguer demanderait un service de reconnaissance avec séparation des voix, ou l'import de la transcription de l'outil de visio.
+- **Qualité de la transcription** : elle dépend du service vocal du navigateur ; aucune ponctuation fiable, des mots erronés. Les phrases se corrigent à la main.
+- **Personnes à distance** : la mesure du son ne distingue que le micro et la visio. Les prénoms s'attribuent à la main. Les distinguer automatiquement demanderait un service de reconnaissance avec séparation des voix, ou l'import de la transcription de l'outil de visio.
 - **Latence** : chaque demande démarre un processus Claude Code, soit environ 2 secondes avant le premier mot.
-- **Taille** : `localStorage` est limité à quelques mégaoctets par origine, ce qui suffit pour de longues discussions en texte ; la page prévient si l'écriture échoue.
-- **Une seule discussion à la fois** : pas d'historique. Une liste de discussions demanderait un stockage par identifiant, par exemple IndexedDB.
+- **Taille** : `localStorage` est limité à quelques mégaoctets par origine, pour la discussion en cours et toutes les discussions rangées. C'est assez pour des dizaines de longues discussions en texte ; la page prévient si l'écriture échoue. Passer à IndexedDB lèverait cette limite.
+- **Historique propre au navigateur** : les discussions rangées ne se retrouvent ni dans un autre navigateur ni sur un autre ordinateur, et disparaissent si l'on efface les données du site.
 - **Dépendance à internet** : la dictée et le rapport ne fonctionnent pas hors ligne.

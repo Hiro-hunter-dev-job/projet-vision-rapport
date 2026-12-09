@@ -59,6 +59,9 @@ La première fois, Chrome demande l'autorisation d'utiliser le micro : réponds 
 - La page descend toute seule pour suivre la dernière phrase. Si tu remontes pour relire, elle ne bouge plus.
 - Tu peux **ajouter une phrase à la main** dans la case sous la transcription.
 - Si la discussion est en anglais, choisis **English** dans la petite liste à côté du micro.
+- Pour **corriger une phrase** mal écrite, clique sur le crayon au bout de sa ligne : tu peux réécrire le texte, ou supprimer la phrase (deux clics).
+
+**Si le micro n'écrit plus** (internet coupé, par exemple), un bandeau rouge apparaît en bas de l'écran et le titre de l'onglet commence par ⚠. Tu n'as rien à faire : l'écoute repart toute seule dès que la connexion revient. En attendant, tu peux taper les phrases.
 
 ### Étape 3 : arrêter
 
@@ -70,6 +73,8 @@ Clique sur **« Arrêter l'enregistrement »**. Le micro se coupe et la transcri
 2. Clique sur **« Traduire en anglais »** si tu veux la version anglaise. Deux onglets, Français et English, permettent de passer de l'une à l'autre.
 
 Rien n'est rédigé tant que tu n'as pas cliqué : c'est toujours à ta demande.
+
+Tu peux refaire le rapport ou la traduction. Comme le nouveau remplace l'ancien, il faut cliquer deux fois sur « Refaire ».
 
 ### Étape 5 : garder ou partager
 
@@ -122,15 +127,29 @@ Sky-Transcript ne reconnaît pas les voix. Il regarde seulement d'où vient le s
 
 Pour corriger, touche l'étiquette : elle passe de « — » à « Moi », puis « Autre ».
 
-Toutes les personnes à distance sont étiquetées « Autre », sans distinction entre elles.
+### Nommer les personnes à distance
 
-## 9. Tout effacer
+Au-dessus de la transcription, la case **« Personnes à distance »** accepte des prénoms séparés par des virgules.
 
-Le bouton **« Réinitialiser »** efface la transcription, le rapport, la traduction et le titre, et te ramène à l'écran de départ.
+- **Un seul prénom** (tu parles avec Martin) : toutes les lignes « Autre » affichent « Martin », et le rapport l'appelle par son prénom.
+- **Plusieurs prénoms** : les lignes venues de la visio restent « Autre ». Touche l'étiquette d'une ligne pour faire défiler les choix : « — », « Moi », « Autre », puis chaque prénom.
+
+C'est toi qui attribues : Sky-Transcript ne sait pas distinguer deux voix à distance.
+
+## 9. Garder une discussion, en démarrer une autre, tout effacer
+
+Le bouton **« Nouvelle discussion »** range la discussion affichée et te ramène à l'écran de départ. Elle apparaît alors dans la liste **« Discussions précédentes »**, avec son titre, sa date et sa durée. Dans cette liste :
+
+- **« Ouvrir »** la réaffiche, avec sa transcription et son rapport ;
+- **« Supprimer »** l'efface pour de bon (deux clics).
+
+Les discussions sont gardées dans ton navigateur, sur cet ordinateur. Si le navigateur manque de place, la page te prévient : télécharge ce qui compte et supprime d'anciennes discussions.
+
+Le bouton **« Réinitialiser »**, lui, efface la discussion affichée sans la ranger : transcription, rapport, traduction et titre.
 
 Comme c'est définitif, il faut cliquer deux fois : au premier clic, le bouton devient rouge et affiche « Cliquer encore pour tout effacer ». Si tu ne recliques pas dans les 5 secondes, rien n'est effacé.
 
-Pense à télécharger ce que tu veux garder avant de réinitialiser.
+Si tu veux seulement passer à autre chose, utilise plutôt « Nouvelle discussion ».
 
 ## 10. Confidentialité : où vont tes paroles
 
@@ -151,6 +170,7 @@ Pense à télécharger ce que tu veux garder avant de réinitialiser.
 
 | Ce que tu vois | Ce qu'il faut faire |
 | --- | --- |
+| Un bandeau rouge « Le micro n'écrit plus rien » | La connexion internet est coupée ou le service vocal ne répond pas. L'écoute repart toute seule ; en attendant, tape les phrases |
 | « Micro : démarrage… » qui dure | Un autre onglet Sky-Transcript utilise déjà le micro. Ferme-le : celui-ci démarrera tout seul |
 | Aucune phrase ne s'écrit | Vérifie que l'enregistrement est démarré, que le bouton indique « Micro actif » et que tu es dans Chrome ou Edge |
 | Il manque la voix des autres | Utilise « Capter aussi la voix des autres » (chapitre 7) |
@@ -159,7 +179,7 @@ Pense à télécharger ce que tu veux garder avant de réinitialiser.
 | « Claude est indisponible » | Claude Code n'est pas installé ou pas connecté : ouvre un terminal, tape `claude` puis `/login`, et relance Sky-Transcript |
 | « Trop de demandes » | Attends une minute et recommence |
 | La page ne s'ouvre pas | Vérifie que la fenêtre noire est toujours ouverte, puis va sur http://127.0.0.1:4173/ |
-| Des mots sont mal écrits | C'est normal : la reconnaissance vocale se trompe parfois. Le rapport corrige les erreurs évidentes et signale les passages douteux |
+| Des mots sont mal écrits | C'est normal : la reconnaissance vocale se trompe parfois. Corrige la phrase avec le crayon au bout de la ligne ; le rapport corrige aussi les erreurs évidentes et signale les passages douteux |
 | J'ai rechargé la page | Rien n'est perdu : la discussion est toujours là. Clique sur « Reprendre l'enregistrement » |
 
 ## 12. Petit lexique
