@@ -48,8 +48,14 @@ input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10
 .thead button{min-height:40px;font-size:14px}
 /* Toute la transcription est visible : la page grandit avec la discussion, sans boîte qui défile. */
 .tr{border:1px solid var(--line);border-radius:14px;padding:8px 14px;background:var(--card)}
-.seg{display:grid;grid-template-columns:60px 52px minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--line);align-items:baseline}.seg:last-child{border-bottom:0}
-.seg .who{min-height:32px;padding:0 6px;font-size:13px;border:0;background:none;text-align:left;color:var(--mut)}
+.seg{display:grid;grid-template-columns:84px 52px minmax(0,1fr) auto;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.seg .who{min-height:32px;padding:0 6px;font-size:13px;border:0;background:none;text-align:left;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg .edit{min-height:32px;padding:0 8px;border:0;background:none;color:var(--mut);font-size:15px}.seg.editing .edit{display:none}
+.ed{grid-column:3/-1;display:flex;flex-wrap:wrap;gap:6px}.ed input{flex:1 1 220px}.ed button{min-height:36px;font-size:14px;padding:0 12px}
+.people{margin:0 0 12px}.people label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}.people small{display:block;color:var(--mut);font-size:13px;margin-top:4px}
+.hist{margin-top:36px}.hist h3{font-size:18px;margin:0 0 8px}
+.hrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.hrow .what{margin-right:auto}.hrow b{display:block}.hrow small{color:var(--mut)}.hrow button{min-height:36px;font-size:14px}
 .seg.moi .who{color:var(--moi)}.seg.autre .who{color:var(--vel2)}
 .seg time{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}.seg.partial span{color:var(--mut);font-style:italic}
 .add{display:flex;gap:8px;margin:10px 0 48px}.add input{flex:1}
@@ -76,12 +82,12 @@ input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10
 .doc td:first-child{font-weight:600;white-space:nowrap}
 @media print{
   :root{color-scheme:light}
-  .top,.rep .head,.tabs,.rmsg,#v-discussion{display:none!important}
+  .top,.rep .head,.tabs,.rmsg,.alert,#v-discussion{display:none!important}
   .rep{padding:0}.wrap{max-width:none;padding:0}
   .sheet{border:0;box-shadow:none;padding:0;border-radius:0}
   .doc h3{break-after:avoid}.doc tr,.doc li{break-inside:avoid}
 }
-@media(max-width:760px){.seg{grid-template-columns:52px 44px minmax(0,1fr)}}
+@media(max-width:760px){.seg{grid-template-columns:64px 44px minmax(0,1fr) auto}}
 </style>
 </head>
 <body>
@@ -99,6 +105,8 @@ input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10
     <p class="mut">Tout ce qui se dit s'écrit ici en direct et reste affiché, même si tu recharges la page.</p>
     <div class="field"><label for="f-title">Titre (facultatif)</label><input id="f-title" autocomplete="off" placeholder="Par exemple : point avec Martin, 8 décembre"></div>
     <div class="go"><button class="main" id="b-start">Démarrer l'enregistrement</button></div>
+    <!-- Les discussions gardées : on peut les rouvrir ou les supprimer -->
+    <div class="hist hide" id="hist"><h3>Discussions précédentes</h3><div id="histList"></div></div>
   </div>
 
   <!-- Une discussion existe : en cours ou arrêtée -->
@@ -111,11 +119,16 @@ input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10
       <button class="main" id="b-stop">Arrêter l'enregistrement</button>
       <button id="b-resume" class="hide">Reprendre l'enregistrement</button>
       <button class="main hide" id="b-report">Faire le rapport</button>
-      <button id="b-new">Réinitialiser</button>
+      <button id="b-archive" title="Garde cette discussion dans « Discussions précédentes » et en ouvre une nouvelle">Nouvelle discussion</button>
+      <button id="b-new" title="Efface cette discussion pour de bon">Réinitialiser</button>
       <div class="hintline" id="micNote">Le micro marche dans Chrome ou Edge, sur Mac comme sur Windows. Ici, tape les phrases dans la case sous la transcription.</div>
     </div>
     <div class="thead"><h2 id="t-title">Transcription</h2><button id="b-copyt">Copier</button><button id="b-dlt">Télécharger</button></div>
-    <div class="tr" id="tr"></div>
+    <div class="people"><label for="f-people">Personnes à distance (prénoms séparés par des virgules)</label><input id="f-people" autocomplete="off" placeholder="Par exemple : Martin, Julie">
+      <small>L'application ne reconnaît pas les voix. Avec un seul prénom, les lignes « Autre » prennent ce prénom. Avec plusieurs, touche l'étiquette d'une ligne pour choisir qui a parlé.</small></div>
+    <div class="tr" id="tr"><div id="segs"></div>
+      <div class="seg partial hide" id="partial"><span class="who">…</span><time>…</time><span id="partialTxt"></span></div>
+      <p class="empty" id="trEmpty"></p></div>
     <form class="add" id="addForm"><input id="addIn" placeholder="Ajouter une phrase à la main…" autocomplete="off"><button>Ajouter</button></form>
   </div>
 </section>
@@ -142,13 +155,22 @@ const fmt=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Ma
 const WHO={moi:'Moi',autre:'Autre'};
 
 /* ---- État, gardé dans le navigateur pour que la discussion reste après un rechargement ---- */
-const KEY='souffleur.session';
-const S={title:'',startedAt:0,elapsed:0,segs:[],report:'',reportEn:'',running:false,t0:0,partial:'',listening:false,micWait:false,busy:false};
+const KEY='souffleur.session',ARCH='souffleur.archive.';
+const S={title:'',startedAt:0,elapsed:0,segs:[],report:'',reportEn:'',people:[],running:false,t0:0,partial:'',listening:false,micWait:false,busy:false};
 let sample=null,dict=null,sid=0,tick=null;
-function save(){try{localStorage.setItem(KEY,JSON.stringify({title:S.title,startedAt:S.startedAt,elapsed:S.elapsed,segs:S.segs,report:S.report,reportEn:S.reportEn}))}catch(e){$('#status').textContent="Attention : le navigateur n'arrive plus à garder la discussion. Télécharge la transcription."}}
-try{const d=JSON.parse(localStorage.getItem(KEY)||'null');
-  if(d&&d.startedAt){S.title=String(d.title||'');S.startedAt=+d.startedAt;S.elapsed=+d.elapsed||0;S.segs=Array.isArray(d.segs)?d.segs.filter(s=>s&&typeof s.text==='string'):[];S.report=String(d.report||'');S.reportEn=String(d.reportEn||'');
-    sid=S.segs.reduce((a,s)=>Math.max(a,+s.id||0),0);S.elapsed=Math.max(S.elapsed,S.segs.length?+S.segs[S.segs.length-1].at||0:0)}}catch(e){}
+const PLEIN="Attention : le navigateur n'a plus de place pour garder la discussion. Télécharge la transcription, puis supprime d'anciennes discussions.";
+const names=t=>[...new Set(String(t).split(/[,;\n]/).map(x=>x.trim().slice(0,30)).filter(Boolean))].slice(0,12);
+const snapshot=()=>({title:S.title,startedAt:S.startedAt,elapsed:S.elapsed,segs:S.segs,report:S.report,reportEn:S.reportEn,people:S.people});
+function save(){if(!S.startedAt)return;try{localStorage.setItem(KEY,JSON.stringify(snapshot()))}catch(e){$('#status').textContent=PLEIN}}
+function blank(){Object.assign(S,{title:'',startedAt:0,elapsed:0,segs:[],report:'',reportEn:'',people:[]});sid=0}
+// Charge une discussion gardée (celle en cours ou une ancienne) en se méfiant de ce qui est écrit dans le stockage.
+function load(d){blank();if(!d||!d.startedAt)return false;
+  S.title=String(d.title||'');S.startedAt=+d.startedAt;S.elapsed=+d.elapsed||0;
+  S.segs=Array.isArray(d.segs)?d.segs.filter(s=>s&&typeof s.text==='string'):[];
+  S.report=String(d.report||'');S.reportEn=String(d.reportEn||'');S.people=names(Array.isArray(d.people)?d.people.join(','):'');
+  sid=S.segs.reduce((a,s)=>Math.max(a,+s.id||0),0);S.segs.forEach(s=>{if(!(+s.id>0))s.id=++sid;if(s.name!=null)s.name=String(s.name)});
+  S.elapsed=Math.max(S.elapsed,S.segs.length?+S.segs[S.segs.length-1].at||0:0);return true}
+try{load(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){blank()}
 const elapsed=()=>S.running?Date.now()-S.t0:S.elapsed;
 
 /* ---- Les deux fonctions fournies par claude-local.js : Claude (rapport) et le micro ---- */
@@ -158,8 +180,8 @@ use('dictation').then(d=>{dict=d;if(!d)return;
   const NOTE="Le micro écrit ce qu'il entend. À savoir : la reconnaissance vocale du navigateur envoie l'audio au service de Google (Chrome) ou de Microsoft (Edge).";
   const AIDE=" Pour avoir aussi la voix des personnes en visio (indispensable avec un casque), clique sur « Capter aussi la voix des autres », choisis l'onglet de la visio ou l'écran entier, et coche « Partager aussi l'audio ».";
   const base=()=>NOTE+(d.canVisio?AIDE:'');
-  d.onPartial(({text})=>{S.partial=text||'';renderTr()});
-  d.onFinal(({text,speaker})=>{S.partial='';hear(text||'',speaker)});
+  d.onPartial(({text})=>{S.partial=text||'';renderPartial()});
+  d.onFinal(({text,speaker})=>{S.partial='';renderPartial();hear(text||'',speaker)});
   d.onState(({state,reason,fragile})=>{S.listening=state==='listening';
     if(S.listening){S.micWait=false;if(!fragile)micAlert('')}
     else if(state==='retrying'){S.micWait=true;micAlert("Le micro n'écrit plus rien : la reconnaissance vocale ne répond pas (connexion internet coupée ?). Nouvel essai en cours, il repartira tout seul. En attendant, tape les phrases sous la transcription.")}
@@ -187,8 +209,8 @@ function micStart(){if(!dict||S.micWait)return;S.micWait=true;micUI();
   const p=dict.start();if(p&&p.then)p.then(()=>{S.micWait=false;micUI()},e=>{S.micWait=false;micUI();const c=String((e&&(e.code||e.message))||e);
     $('#micNote').textContent=c.includes('not_granted')?'Micro refusé : autorise-le dans le navigateur, ou tape les phrases sous la transcription.':c.includes('no_microphone')?'Aucun micro détecté : branche-en un, ou tape les phrases sous la transcription.':"Le micro ne s'est pas lancé : réessaie avec le bouton."})}
 // Alerte bien visible (bandeau en bas de l'écran et titre de l'onglet) quand le micro n'écrit plus pendant l'enregistrement.
-function micAlert(t){const a=$('#micAlert');a.textContent=t||'';a.classList.toggle('hide',!t);document.title=(t?'⚠ Micro arrêté · ':'')+'Sky-Transcript'}
-function micUI(){const b=$('#b-mic');b.classList.toggle('on',S.listening);b.textContent=S.listening?'Micro actif : couper':S.micWait?'Micro : démarrage…':'Activer le micro'}
+function micAlert(t){const a=$('#micAlert');a.textContent=t||'';a.classList.toggle('hide',!t);document.body.style.paddingBottom=t?a.offsetHeight+'px':'';/* le bandeau ne doit pas cacher la case où l'on tape */document.title=(t?'⚠ Micro arrêté · ':'')+'Sky-Transcript'}
+function micUI(){const b=$('#b-mic');b.classList.toggle('on',S.listening);b.textContent=S.listening?'Micro actif : couper':S.micWait?($('#micAlert').classList.contains('hide')?'Micro : démarrage…':'Micro : nouvel essai…'):'Activer le micro'}
 $('#b-mic').addEventListener('click',()=>{if(!dict)return;if(S.listening||S.micWait){S.micWait=false;micAlert('');dict.stop().catch(()=>{});micUI()}else micStart()});
 
 /* ---- Démarrer, arrêter, reprendre, recommencer ---- */
@@ -196,32 +218,72 @@ function run(){S.running=true;S.t0=Date.now()-S.elapsed;clearInterval(tick);
   tick=setInterval(()=>{S.elapsed=Date.now()-S.t0;$('#clock').textContent=fmt(S.elapsed)},500);render();if(dict)micStart()}
 function stop(){if(S.running){S.elapsed=Date.now()-S.t0;S.running=false}clearInterval(tick);S.partial='';S.micWait=false;micAlert('');
   if(dict){dict.stop().catch(()=>{});if(dict.stopVisio)dict.stopVisio()}save();render()}
-$('#b-start').addEventListener('click',()=>{S.title=$('#f-title').value.trim();S.startedAt=Date.now();S.elapsed=0;S.segs=[];S.report='';S.reportEn='';sid=0;save();run()});
+$('#b-start').addEventListener('click',()=>{blank();S.title=$('#f-title').value.trim();S.startedAt=Date.now();save();run()});
 $('#b-stop').addEventListener('click',stop);
 $('#b-resume').addEventListener('click',run);
-// « Réinitialiser » efface la transcription et le rapport : il faut cliquer deux fois, sans fenêtre de confirmation.
-let armed=null;
-function disarm(){clearTimeout(armed);armed=null;const b=$('#b-new');b.classList.remove('danger');b.textContent='Réinitialiser'}
-$('#b-new').addEventListener('click',()=>{const b=$('#b-new');
-  if(!armed){b.classList.add('danger');b.textContent='Cliquer encore pour tout effacer';armed=setTimeout(disarm,5000);return}
-  disarm();stop();try{localStorage.removeItem(KEY)}catch(e){}
-  Object.assign(S,{title:'',startedAt:0,elapsed:0,segs:[],report:'',reportEn:''});sid=0;
-  $('#f-title').value='';render();renderReport()});
+// Les gestes qui effacent demandent deux clics, sans fenêtre de confirmation : le bouton passe au rouge 5 secondes.
+const arms=new Map();
+function twice(b,label){const a=arms.get(b);
+  if(a){clearTimeout(a.t);arms.delete(b);b.classList.remove('danger');b.textContent=a.o;return true}
+  const o=b.textContent;b.classList.add('danger');b.textContent=label;
+  arms.set(b,{o,t:setTimeout(()=>{arms.delete(b);b.classList.remove('danger');b.textContent=o},5000)});return false}
+function leave(){blank();$('#f-title').value='';render();renderReport()}
+// « Nouvelle discussion » garde celle-ci dans les discussions précédentes.
+$('#b-archive').addEventListener('click',()=>{stop();
+  if(S.segs.length||S.report){try{localStorage.setItem(ARCH+S.startedAt,JSON.stringify(snapshot()))}catch(e){$('#status').textContent=PLEIN;return}}
+  try{localStorage.removeItem(KEY)}catch(e){}leave()});
+// « Réinitialiser » efface la transcription et le rapport pour de bon.
+$('#b-new').addEventListener('click',e=>{if(!twice(e.currentTarget,'Cliquer encore pour tout effacer'))return;
+  stop();try{localStorage.removeItem(KEY)}catch(e){}leave()});
+
+/* ---- Discussions précédentes ---- */
+function archives(){const out=[];
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith(ARCH))continue;
+    try{const d=JSON.parse(localStorage.getItem(k));if(d&&d.startedAt)out.push({k,d})}catch(e){}}}catch(e){}
+  return out.sort((a,b)=>b.d.startedAt-a.d.startedAt)}
+function renderHist(){const list=archives();$('#hist').classList.toggle('hide',!list.length);
+  $('#histList').innerHTML=list.map(({k,d})=>{const n=Array.isArray(d.segs)?d.segs.length:0,t=new Date(+d.startedAt);
+    return `<div class="hrow" data-k="${esc(k)}"><div class="what"><b>${esc(d.title||'Discussion')}</b><small>${t.toLocaleDateString('fr-FR')} ${t.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} · durée ${fmt(+d.elapsed||0)} · ${n} phrase${n>1?'s':''}${d.report?' · rapport fait':''}</small></div><button data-open>Ouvrir</button><button data-drop>Supprimer</button></div>`}).join('')}
+$('#histList').addEventListener('click',e=>{const row=e.target.closest('[data-k]');if(!row)return;const k=row.dataset.k;
+  if(e.target.closest('[data-drop]')){if(!twice(e.target.closest('[data-drop]'),'Cliquer encore pour supprimer'))return;try{localStorage.removeItem(k)}catch(e){}renderHist();return}
+  if(e.target.closest('[data-open]')){let d=null;try{d=JSON.parse(localStorage.getItem(k))}catch(e){}
+    if(!load(d))return renderHist();
+    try{localStorage.setItem(KEY,JSON.stringify(snapshot()));localStorage.removeItem(k)}catch(e){$('#status').textContent=PLEIN}
+    render();renderReport()}});
 
 /* ---- Transcription ---- */
+// L'étiquette d'une ligne : un prénom choisi à la main, sinon Moi / Autre. Avec un seul prénom saisi, « Autre » prend ce prénom.
+const lab=s=>s.name||(s.sp==='autre'&&S.people.length===1?S.people[0]:WHO[s.sp])||'';
+const segHtml=s=>`<div class="seg ${s.name?'autre':s.sp||''}" data-id="${s.id}"><button class="who" data-who title="Changer qui parle">${esc(lab(s)||'—')}</button><time>${fmt(s.at)}</time><span class="txt">${esc(s.text)}</span><button class="edit" data-edit title="Corriger ou supprimer cette phrase" aria-label="Corriger ou supprimer cette phrase">✎</button></div>`;
+const segBox=id=>$('#segs').querySelector('[data-id="'+id+'"]');
+/* On suit la dernière phrase seulement si on était déjà en bas de page : remonter pour relire ne fait pas sauter l'écran. */
+const de=document.documentElement;
+function follow(fn){const f=innerHeight+scrollY>=de.scrollHeight-80;fn();if(f&&S.running&&location.hash!=='#rapport')scrollTo(0,de.scrollHeight)}
+function emptyNote(){const e=$('#trEmpty');e.classList.toggle('hide',!!(S.segs.length||S.partial));e.textContent=S.running?"Les phrases apparaissent ici dès que quelqu'un parle.":'Aucune phrase.'}
+/* Pendant l'enregistrement, on ne touche qu'à la ligne concernée : tout redessiner à chaque mot ralentissait la page sur les longues discussions. */
+function renderPartial(){follow(()=>{$('#partialTxt').textContent=S.partial;$('#partial').classList.toggle('hide',!S.partial);emptyNote()})}
+function renderTr(){$('#segs').innerHTML=S.segs.map(segHtml).join('');renderPartial()}
 function hear(text,speaker){text=String(text).trim();if(!text||!S.running)return;
-  S.segs.push({id:++sid,sp:WHO[speaker]?speaker:null,text,at:elapsed()});save();renderTr()}
+  const s={id:++sid,sp:WHO[speaker]?speaker:null,text,at:elapsed()};S.segs.push(s);save();
+  follow(()=>{$('#segs').insertAdjacentHTML('beforeend',segHtml(s));$('#partialTxt').textContent=S.partial;$('#partial').classList.toggle('hide',!S.partial);emptyNote()})}
 $('#addForm').addEventListener('submit',e=>{e.preventDefault();hear($('#addIn').value);$('#addIn').value=''});
-function renderTr(){const box=$('#tr'),de=document.documentElement,follow=innerHeight+scrollY>=de.scrollHeight-80;
-  let h=S.segs.map(s=>`<div class="seg ${s.sp||''}"><button class="who" data-who="${s.id}" title="Changer qui parle">${WHO[s.sp]||'—'}</button><time>${fmt(s.at)}</time><span>${esc(s.text)}</span></div>`).join('');
-  if(S.partial)h+=`<div class="seg partial"><span class="who">…</span><time>…</time><span>${esc(S.partial)}</span></div>`;
-  box.innerHTML=h||`<p class="empty">${S.running?'Les phrases apparaissent ici dès que quelqu\'un parle.':'Aucune phrase.'}</p>`;
-  /* On suit la dernière phrase seulement si on était déjà en bas de page : remonter pour relire ne fait pas sauter l'écran. */
-  if(follow&&S.running&&location.hash!=='#rapport')scrollTo(0,de.scrollHeight)}
-// Toucher l'étiquette change qui parle : — puis Moi, puis Autre.
-$('#tr').addEventListener('click',e=>{const b=e.target.closest('[data-who]');if(!b)return;const s=S.segs.find(x=>x.id===+b.dataset.who);if(!s)return;
-  s.sp=s.sp==='moi'?'autre':s.sp==='autre'?null:'moi';save();renderTr()});
-const asText=()=>S.segs.map(s=>`[${fmt(s.at)}] ${WHO[s.sp]?WHO[s.sp]+' : ':''}${s.text}`).join('\n');
+$('#f-people').addEventListener('change',e=>{S.people=names(e.target.value);e.target.value=S.people.join(', ');save();renderTr()});
+$('#tr').addEventListener('click',e=>{const row=e.target.closest('[data-id]');if(!row)return;const s=S.segs.find(x=>x.id===+row.dataset.id);if(!s)return;
+  // Toucher l'étiquette change qui parle : —, Moi, Autre, puis les prénoms saisis.
+  if(e.target.closest('[data-who]')){const opts=['','moi','autre'].concat(S.people.length>1?S.people.map(n=>'n:'+n):[]),cur=s.name?'n:'+s.name:s.sp||'',nx=opts[(opts.indexOf(cur)+1)%opts.length];
+    if(nx.startsWith('n:'))s.name=nx.slice(2);else{delete s.name;s.sp=nx||null}
+    save();row.outerHTML=segHtml(s);return}
+  // Le crayon ouvre la ligne : corriger le texte ou supprimer la phrase.
+  if(e.target.closest('[data-edit]')){row.classList.add('editing');
+    row.querySelector('.txt').outerHTML=`<form class="ed"><input value="${esc(s.text)}" aria-label="Texte de la phrase" autocomplete="off"><button class="main">Enregistrer</button><button type="button" data-cancel>Annuler</button><button type="button" data-del>Supprimer</button></form>`;
+    const i=row.querySelector('.ed input');i.focus();i.setSelectionRange(i.value.length,i.value.length);return}
+  if(e.target.closest('[data-cancel]')){row.outerHTML=segHtml(s);return}
+  if(e.target.closest('[data-del]')){if(!twice(e.target.closest('[data-del]'),'Cliquer encore pour supprimer'))return;
+    S.segs.splice(S.segs.indexOf(s),1);save();row.remove();emptyNote()}});
+$('#tr').addEventListener('submit',e=>{const f=e.target.closest('.ed');if(!f)return;e.preventDefault();const row=f.closest('[data-id]'),s=S.segs.find(x=>x.id===+row.dataset.id);if(!s)return;
+  const t=f.querySelector('input').value.trim();if(t){s.text=t;save()}row.outerHTML=segHtml(s)});
+$('#tr').addEventListener('keydown',e=>{if(e.key!=='Escape')return;const row=e.target.closest('.seg.editing'),s=row&&S.segs.find(x=>x.id===+row.dataset.id);if(s)row.outerHTML=segHtml(s)});
+const asText=()=>S.segs.map(s=>`[${fmt(s.at)}] ${lab(s)?lab(s)+' : ':''}${s.text}`).join('\n');
 const headLine=()=>`${S.title||'Discussion'} · ${new Date(S.startedAt).toLocaleDateString('fr-FR')} ${new Date(S.startedAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} · durée ${fmt(elapsed())} · ${S.segs.length} phrase${S.segs.length>1?'s':''}`;
 
 function render(){const has=!!S.startedAt;
@@ -231,7 +293,7 @@ function render(){const has=!!S.startedAt;
   ['#b-resume','#b-report'].forEach(q=>$(q).classList.toggle('hide',S.running));
   $('#b-mic').classList.toggle('hide',!dict||!S.running);$('#f-lang').classList.toggle('hide',!dict||!S.running);
   $('#b-visio').classList.toggle('hide',!dict||!dict.canVisio||!S.running);$('#micNote').classList.toggle('hide',!S.running);
-  $('#t-title').textContent=S.title||'Transcription';
+  $('#t-title').textContent=S.title||'Transcription';$('#f-people').value=S.people.join(', ');if(!has)renderHist();
   $('#status').textContent=!has?"Écrit toute la discussion en direct, la garde, puis en fait le rapport en français et en anglais.":S.running?'Enregistrement en cours'+(S.title?' : '+S.title:''):'Enregistrement arrêté'+(S.title?' : '+S.title:'')+'. La transcription reste ici tant que tu ne cliques pas sur « Réinitialiser ».';
   micUI();renderTr()}
 
@@ -241,7 +303,7 @@ function copyBtn(sel,get){$(sel).addEventListener('click',e=>{const b=e.currentT
 function dlBtn(sel,name,get){$(sel).addEventListener('click',e=>{const txt=get();if(!txt)return flash(e.currentTarget,'Rien à télécharger');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+txt],{type:'text/plain;charset=utf-8'}));
   a.download=name()+'.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)})}
-const fileBase=k=>(k+'-'+(S.title||'discussion')+'-'+new Date(S.startedAt||Date.now()).toISOString().slice(0,10)).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const fileBase=k=>(k+'-'+(S.title||'discussion')+'-'+new Date(S.startedAt||Date.now()).toISOString().slice(0,10)).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const transcriptFile=()=>S.segs.length?headLine()+'\n\n'+asText():'';
 const reportFile=()=>S.report?headLine()+'\n\n'+S.report+(S.reportEn?'\n\n\n# English version\n\n'+S.reportEn:''):'';
 copyBtn('#b-copyt',transcriptFile);dlBtn('#b-dlt',()=>fileBase('transcription'),transcriptFile);
@@ -283,21 +345,22 @@ function renderReport(msg){
   $('#doc').classList.toggle('hide',en);$('#docEn').classList.toggle('hide',!en);
   $('#doc').innerHTML=msg?`<p class="loading">${esc(msg)}</p>`:S.report?md(S.report):`<p class="empty">${S.segs.length?'Clique sur « Faire le rapport » pour résumer la discussion.':"Il n'y a pas encore de discussion à résumer."}</p>`;
   if(!S.translating)$('#docEn').innerHTML=S.reportEn?md(S.reportEn):'';
-  $('#b-make').textContent=S.report?'Refaire le rapport':'Faire le rapport';$('#b-make').disabled=S.busy||!S.segs.length;
-  $('#b-en').textContent=S.reportEn?'Refaire la traduction':'Traduire en anglais';$('#b-en').disabled=S.busy||!S.report;
+  if(!arms.has($('#b-make')))$('#b-make').textContent=S.report?'Refaire le rapport':'Faire le rapport';$('#b-make').disabled=S.busy||!S.segs.length;
+  if(!arms.has($('#b-en')))$('#b-en').textContent=S.reportEn?'Refaire la traduction':'Traduire en anglais';$('#b-en').disabled=S.busy||!S.report;
   $('#b-print').disabled=S.busy||!S.report}
-async function makeReport(){if(S.busy||!S.segs.length)return;S.busy=true;S.view='fr';setMsg('');renderReport('Rédaction du rapport…');
-  const lines=S.segs.map(s=>'('+fmt(s.at)+') '+(WHO[s.sp]?'['+WHO[s.sp]+'] ':'')+s.text).join('\n');
+// Si on change de discussion pendant que Claude écrit, sa réponse ne doit pas atterrir dans la nouvelle : on compare le repère de départ.
+async function makeReport(){if(S.busy||!S.segs.length)return;const id=S.startedAt;S.busy=true;S.view='fr';setMsg('');renderReport('Rédaction du rapport…');
+  const lines=S.segs.map(s=>'('+fmt(s.at)+') '+(lab(s)?'['+lab(s)+'] ':'')+s.text).join('\n');
   try{const t=await ask(`Tu rédiges le rapport d'un échange à partir de sa transcription automatique. Le rapport sera lu par quelqu'un qui n'a pas assisté à l'échange : il doit comprendre l'essentiel en trente secondes et savoir quoi faire ensuite.
 
 Règles :
 - La reconnaissance vocale fait des erreurs de mots : corrige celles qui sont évidentes, sans rien inventer.
 - Ne rapporte que ce qui a été dit. N'ajoute ni conseil ni interprétation.
-- [Moi] = l'utilisateur, [Autre] = son ou ses interlocuteurs, une ligne sans étiquette = personne non identifiée. N'écris jamais ces étiquettes entre crochets : nomme les personnes par leur nom s'il a été prononcé, sinon dis « l'utilisateur » et « l'interlocuteur ».
+- [Moi] = l'utilisateur, [Autre] = son ou ses interlocuteurs, un prénom entre crochets = cette personne, une ligne sans étiquette = personne non identifiée. N'écris jamais [Moi] ni [Autre] : nomme les personnes par leur nom s'il est connu, sinon dis « l'utilisateur » et « l'interlocuteur ».
 - Phrases courtes, mots simples, pas de formule creuse.
 - Pas de titre principal, pas de phrase d'introduction ni de conclusion.
 
-Titre de l'échange : ${S.title||'non précisé'}
+Titre de l'échange : ${S.title||'non précisé'}${S.people.length?'\nPersonnes à distance indiquées par l\'utilisateur : '+S.people.join(', '):''}
 
 Écris en français, en Markdown, avec exactement ces rubriques, dans cet ordre :
 ## En bref
@@ -316,16 +379,17 @@ Une puce par question restée sans réponse. S'il n'y en a pas, écris « Aucune
 Les passages où la transcription est douteuse, coupée ou incompréhensible, avec l'heure entre parenthèses. S'il n'y en a pas, n'écris pas cette rubrique.
 
 Transcription (heure entre parenthèses) :
-${lines}`,t=>{$('#doc').innerHTML=t?md(t):'<p class="loading">Rédaction du rapport…</p>'});
-    S.report=t;S.reportEn='';save();S.busy=false;renderReport()}
-  catch(e){S.busy=false;renderReport();setMsg(e.message)}}
-async function translate(){if(S.busy||!S.report)return;S.busy=true;S.translating=true;S.view='en';setMsg('');renderReport();
+${lines}`,t=>{if(S.startedAt===id)$('#doc').innerHTML=t?md(t):'<p class="loading">Rédaction du rapport…</p>'});
+    S.busy=false;if(S.startedAt===id){S.report=t;S.reportEn='';save()}renderReport()}
+  catch(e){S.busy=false;renderReport();if(S.startedAt===id)setMsg(e.message)}}
+async function translate(){if(S.busy||!S.report)return;const id=S.startedAt;S.busy=true;S.translating=true;S.view='en';setMsg('');renderReport();
   $('#docEn').innerHTML='<p class="loading">Traduction en anglais…</p>';
-  try{const t=await ask(`Traduis ce rapport en anglais, fidèlement et en entier. Garde exactement la même mise en forme Markdown : mêmes rubriques, mêmes puces, même tableau. Traduis aussi les titres et les en-têtes du tableau. Réponds uniquement par la traduction.\n\n${S.report}`,t=>{if(t)$('#docEn').innerHTML=md(t)});
-    S.reportEn=t;save();S.translating=false;S.busy=false;renderReport()}
-  catch(e){S.translating=false;S.busy=false;S.view=S.reportEn?'en':'fr';renderReport();setMsg(e.message)}}
-$('#b-make').addEventListener('click',makeReport);
-$('#b-en').addEventListener('click',translate);
+  try{const t=await ask(`Traduis ce rapport en anglais, fidèlement et en entier. Garde exactement la même mise en forme Markdown : mêmes rubriques, mêmes puces, même tableau. Traduis aussi les titres et les en-têtes du tableau. Réponds uniquement par la traduction.\n\n${S.report}`,t=>{if(t&&S.startedAt===id)$('#docEn').innerHTML=md(t)});
+    S.translating=false;S.busy=false;if(S.startedAt===id){S.reportEn=t;save()}renderReport()}
+  catch(e){S.translating=false;S.busy=false;S.view=S.reportEn?'en':'fr';renderReport();if(S.startedAt===id)setMsg(e.message)}}
+// Refaire écrase ce qui existe : deux clics, comme pour tout ce qui efface.
+$('#b-make').addEventListener('click',e=>{if(S.busy||!S.segs.length)return;if(S.report&&!twice(e.currentTarget,S.reportEn?'Cliquer encore : remplace le rapport et sa traduction':'Cliquer encore pour remplacer le rapport'))return;makeReport()});
+$('#b-en').addEventListener('click',e=>{if(S.busy||!S.report)return;if(S.reportEn&&!twice(e.currentTarget,'Cliquer encore pour remplacer la traduction'))return;translate()});
 $('#b-report').addEventListener('click',()=>{location.hash='rapport';if(!S.report)makeReport()});
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;S.view=b.dataset.l;renderReport()});
 // L'impression sort la feuille affichée (français ou anglais) : « Enregistrer au format PDF » dans la fenêtre du navigateur.
