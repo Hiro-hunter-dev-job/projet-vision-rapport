@@ -177,9 +177,10 @@ L'état vit dans l'objet `S`. La partie durable est écrite dans `localStorage` 
 
 - `sp` vaut `"moi"`, `"autre"` ou `null` : c'est ce que la mesure du son a trouvé, ou ce que l'utilisateur a choisi.
 - `orig`, facultatif, est le texte reconnu avant le nettoyage par Claude ; il n'existe que sur les phrases que le nettoyage a changées.
+- `en`, facultatif, est la traduction anglaise de la phrase faite par le volet anglais ; une chaîne vide signifie que Claude a oublié la ligne. Elle est effacée dès que `text` change.
 - `name`, facultatif, est un prénom choisi à la main pour cette ligne ; il passe avant `sp` à l'affichage.
 - `people` est la liste des prénoms saisis dans « Personnes à distance » (12 au plus). Avec un seul prénom, les lignes `"autre"` sans `name` l'affichent.
-- Les mots à connaître sont gardés à part, sous la clé `souffleur.terms`, parce qu'ils servent à toutes les discussions ; le choix du mode haut-parleur sous `souffleur.hp`.
+- Les mots à connaître sont gardés à part, sous la clé `souffleur.terms`, parce qu'ils servent à toutes les discussions ; le choix du mode haut-parleur sous `souffleur.hp`, celui du volet anglais sous `souffleur.en`.
 - Les discussions rangées sont gardées chacune sous une clé `souffleur.archive.<startedAt>`, au même format.
 - `at` et `elapsed` sont en millisecondes depuis le début de l'enregistrement.
 - La langue de dictée est gardée à part, sous la clé `souffleur.lang`.
@@ -217,6 +218,19 @@ La réponse n'est jamais crue sur parole. Une ligne n'est remplacée que si :
 Le texte d'avant est rangé dans `orig` et affiché au survol. « Revenir au texte d'origine » le rétablit partout. Si un lot échoue, les lots déjà faits restent appliqués et le message le dit. Une réponse sans aucune ligne au bon format est une erreur.
 
 Limite connue : le nettoyage ne déplace pas de mots d'une ligne à l'autre. Une phrase coupée en deux lignes par la reconnaissance vocale peut donc recevoir une ponctuation fausse en fin de ligne.
+
+### Volet anglais
+
+« Traduire en anglais » (`#b-tren`) ouvre un volet à droite : chaque ligne `.seg` reçoit une cinquième case `.en`, et la page s'élargit (`#live.wide`). Sous 820 px de large, la case passe sous la phrase. Le choix est retenu sous `souffleur.en`.
+
+Volet ouvert, `enPump()` envoie à Claude les phrases sans traduction (`en` absent), par lots de 60 (`ENLOT`), au même format `numéro| texte` que le nettoyage, avec les trois phrases précédentes pour le contexte et les mots à connaître. Une seule demande à la fois ; pendant l'enregistrement, `enSoon()` espace les demandes d'au moins 5 secondes (`ENGAP`), si bien que les phrases arrivées entre-temps partent ensemble. Enregistrement arrêté, il n'y a pas d'attente.
+
+- Une ligne absente de la réponse reçoit `en: ""` (affichée « — ») pour ne pas être redemandée sans fin.
+- Une phrase modifiée ou supprimée pendant l'attente est ignorée ; corriger, nettoyer ou rétablir une phrase efface son `en`, et elle est retraduite.
+- Après une erreur, nouvel essai 20 secondes plus tard ; à la troisième erreur de suite, la traduction s'arrête (`enHalt`) et le bouton « Réessayer » apparaît.
+- Volet fermé, rien n'est envoyé ; les traductions restent dans la discussion.
+
+Cette traduction n'utilise pas `S.busy` : elle tourne en fond pendant un nettoyage ou un rapport (le serveur accepte 4 demandes à la fois).
 
 ### Rapport et traduction
 
@@ -306,6 +320,7 @@ Le début de la phrase est l'instant du premier résultat provisoire, reculé de
 | --- | --- | --- |
 | Son du micro et de la visio | Service vocal du navigateur (Google pour Chrome, Microsoft pour Edge) | Tant que le micro est actif |
 | Transcription et mots à connaître | Anthropic, par Claude Code | Au clic sur « Nettoyer la transcription » |
+| Chaque phrase, les trois précédentes et les mots à connaître | Anthropic, par Claude Code | Au fur et à mesure, tant que le volet anglais est ouvert |
 | Transcription, titre, prénoms et mots à connaître | Anthropic, par Claude Code | Au clic sur « Faire le rapport » |
 | Rapport français | Anthropic, par Claude Code | Au clic sur « Traduire en anglais » |
 | Polices | Google Fonts | Au chargement de la page |
@@ -314,7 +329,7 @@ Le son n'est ni enregistré ni stocké par l'application. Le serveur n'écrit au
 
 ## 8. Tests
 
-`npm test` lance 20 tests, avec Claude remplacé par un faux.
+`npm test` lance 21 tests, avec Claude remplacé par un faux.
 
 **Serveur** (`test/server.test.js`, 7 tests) :
 
@@ -326,7 +341,7 @@ Le son n'est ni enregistré ni stocké par l'application. Le serveur n'écrit au
 - transmission du code d'erreur ;
 - absence de Claude Code.
 
-**Page** (`test/page.test.js`, 13 tests) dans un vrai navigateur, sans fenêtre :
+**Page** (`test/page.test.js`, 14 tests) dans un vrai navigateur, sans fenêtre :
 
 - écriture des phrases dites ou tapées, et conservation après rechargement ;
 - panne du micro : alerte, puis reprise toute seule ;
@@ -334,6 +349,7 @@ Le son n'est ni enregistré ni stocké par l'application. Le serveur n'écrit au
 - correction et suppression d'une phrase, étiquettes et prénoms ;
 - nettoyage de la transcription : correction, texte d'origine gardé, ligne oubliée ou réponse trop longue refusées, mots à connaître transmis ;
 - nettoyage d'une longue transcription par lots ;
+- volet anglais : rien ne part volet fermé, traduction en face, phrase suivante traduite seule, retraduction après correction, téléchargement dans les deux langues ;
 - rapport, traduction, deux clics pour les refaire ;
 - discussions précédentes : garder, rouvrir, supprimer ;
 - changement de discussion pendant la rédaction du rapport ;
@@ -372,6 +388,7 @@ Le son n'est ni enregistré ni stocké par l'application. Le serveur n'écrit au
 
 - **Qualité de la transcription** : elle dépend du service vocal du navigateur ; aucune ponctuation fiable, des mots erronés. Le nettoyage par Claude et les mots à connaître la rattrapent après coup, pas pendant l'enregistrement ; les phrases se corrigent aussi à la main.
 - **Personnes à distance** : la mesure du son ne distingue que le micro et la visio. Les prénoms s'attribuent à la main. Les distinguer automatiquement demanderait un service de reconnaissance avec séparation des voix, ou l'import de la transcription de l'outil de visio.
+- **Volet anglais** : chaque demande démarre un processus Claude Code. Sur une heure de réunion, cela peut faire plusieurs centaines de demandes ; la part de l'abonnement que cela consomme n'a pas été mesurée. La traduction se fait ligne par ligne : une phrase coupée en deux lignes est traduite en deux morceaux.
 - **Latence** : chaque demande démarre un processus Claude Code, soit environ 2 secondes avant le premier mot.
 - **Taille** : `localStorage` est limité à quelques mégaoctets par origine, pour la discussion en cours et toutes les discussions rangées. C'est assez pour des dizaines de longues discussions en texte ; la page prévient si l'écriture échoue. Passer à IndexedDB lèverait cette limite.
 - **Historique propre au navigateur** : les discussions rangées ne se retrouvent ni dans un autre navigateur ni sur un autre ordinateur, et disparaissent si l'on efface les données du site.

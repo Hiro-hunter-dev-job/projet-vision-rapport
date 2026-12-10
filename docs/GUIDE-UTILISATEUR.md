@@ -63,6 +63,20 @@ La première fois, Chrome demande l'autorisation d'utiliser le micro : réponds 
 
 **Si le micro n'écrit plus** (internet coupé, par exemple), un bandeau rouge apparaît en bas de l'écran et le titre de l'onglet commence par ⚠. Tu n'as rien à faire : l'écoute repart toute seule dès que la connexion revient. En attendant, tu peux taper les phrases.
 
+### La traduction anglaise en face (facultative)
+
+Au-dessus de la transcription, clique sur **« Traduire en anglais »**. Un volet s'ouvre à droite : chaque phrase française a sa traduction anglaise en face, sur la même ligne.
+
+- Les phrases déjà écrites sont traduites tout de suite ; les suivantes le sont au fur et à mesure, quelques secondes après avoir été dites.
+- Une phrase corrigée au crayon ou nettoyée est retraduite toute seule.
+- « Télécharger » et « Copier » donnent alors la transcription dans les deux langues.
+- Le volet reste ouvert pour tes prochaines discussions. **« Traduction anglaise : fermer »** le referme ; les traductions déjà faites sont gardées.
+- **Tant que le volet est ouvert, chaque phrase est envoyée à Claude dès qu'elle est écrite.** Volet fermé, rien ne part.
+- Sur un écran étroit, la traduction s'affiche sous la phrase au lieu d'être à droite.
+- Si Claude ne répond pas trois fois de suite, la traduction s'arrête et un bouton « Réessayer » apparaît dans le volet.
+
+Chaque traduction utilise ton abonnement Claude. Pour une réunion longue, si tu n'as pas besoin de l'anglais en direct, ouvre le volet seulement à la fin : tout est alors traduit en une ou deux demandes.
+
 ### Étape 3 : arrêter
 
 Clique sur **« Arrêter l'enregistrement »**. Le micro se coupe et la transcription reste affichée. Tu peux reprendre plus tard avec **« Reprendre l'enregistrement »**.
@@ -179,6 +193,7 @@ Si tu veux seulement passer à autre chose, utilise plutôt « Nouvelle discussi
 | Le son du micro et de la visio | Chez Google (avec Chrome) ou Microsoft (avec Edge), qui le transforment en texte |
 | Le texte de la discussion | Il reste dans ton navigateur, sur ton ordinateur |
 | Le texte, quand tu cliques sur « Nettoyer », « Faire le rapport » ou « Traduire » | Chez Anthropic, l'éditeur de Claude, qui fait le travail demandé |
+| Chaque phrase, tant que le volet « Traduction anglaise » est ouvert | Chez Anthropic, au fur et à mesure |
 | Le son lui-même | Il n'est enregistré nulle part par Sky-Transcript |
 
 À retenir :

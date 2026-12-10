@@ -29,6 +29,12 @@ function cerveau(prompt, tier, onDelta) {
       return n + '| ' + ligne.replace('carime', 'Karim').replace(/^./, c => c.toUpperCase()) + '.';
     }).filter(Boolean).join('\n');
   }
+  if (prompt.startsWith('Tu traduis en anglais')) {
+    texte = prompt.split('Lignes :\n')[1].split('\n').map(l => {
+      const [n, ...r] = l.split('| '); const ligne = r.join('| ');
+      return ligne.includes('oubliée') ? null : n + '| EN ' + ligne;                  // Claude saute une ligne
+    }).filter(Boolean).join('\n');
+  }
   return { done: new Promise(r => setTimeout(() => { onDelta(texte); r(); }, 5)), cancel() {} };
 }
 
@@ -243,6 +249,48 @@ test('nettoyer une longue transcription : par lots, toutes les phrases y passent
   const lignes = await rows(p);
   assert.strictEqual(lignes[0], '— | Phrase numéro 0.');
   assert.strictEqual(lignes[249], '— | Phrase numéro 249.');
+  await p.close();
+});
+
+test('volet anglais : chaque phrase traduite en face, au fur et à mesure, seulement volet ouvert', { skip }, async () => {
+  const p = await fresh();
+  const en = () => p.eval(`[...document.querySelectorAll('#segs .seg .en')].map(c => c.textContent)`);
+  const traduites = n => p.until(`(JSON.parse(localStorage.getItem('souffleur.session')).segs.filter(s => s.en != null).length) === ${n}`, 10000);
+  await start(p);
+  demandes.length = 0;
+  await type(p, 'bonjour à tous');
+  await type(p, 'une ligne oubliée par claude');
+  await new Promise(r => setTimeout(r, 600));
+  assert.strictEqual(demandes.length, 0, 'volet fermé : rien ne part');
+  assert.ok(await hidden(p, '#cols'));
+  assert.deepStrictEqual(await en(), []);
+  // On ouvre le volet : les phrases déjà là sont traduites, une ligne oubliée par Claude reçoit un tiret.
+  await p.click('#b-tren');
+  assert.ok(!(await hidden(p, '#cols')));
+  await traduites(2);
+  assert.deepStrictEqual(await en(), ['EN bonjour à tous', '—']);
+  assert.strictEqual(demandes.length, 1, 'les deux phrases partent dans la même demande');
+  // Une phrase dite ensuite est traduite toute seule, avec les précédentes en contexte.
+  await p.eval(`__sr.dire('on parle de la facturation')`);
+  assert.strictEqual((await en())[2], '…');
+  await traduites(3);
+  assert.strictEqual((await en())[2], 'EN on parle de la facturation');
+  assert.match(demandes[1], /contexte seulement[^\n]*\nbonjour à tous\nune ligne oubliée par claude\n\nLignes :\n1\| on parle de la facturation$/);
+  // Corriger une phrase refait sa traduction.
+  await p.eval(`document.querySelector('#segs .seg [data-edit]').click()`);
+  await p.eval(`(() => { const f = document.querySelector('#segs .ed'); f.querySelector('input').value = 'bonsoir à tous'; f.requestSubmit(); })()`);
+  await p.until(`document.querySelector('#segs .seg .en').textContent === 'EN bonsoir à tous'`, 10000);
+  // Le téléchargement porte les deux langues ; tout reste après rechargement, volet compris.
+  await p.click('#b-stop');
+  await p.click('#b-dlt');
+  assert.match(await waitFile('transcription-discussion'), /bonsoir à tous[\s\S]*# English version\n\n\[00:0\d\] EN bonsoir à tous\n/);
+  await p.reload();
+  assert.deepStrictEqual(await en(), ['EN bonsoir à tous', '—', 'EN on parle de la facturation']);
+  // Volet fermé : la colonne disparaît, les traductions restent gardées.
+  await p.click('#b-tren');
+  assert.deepStrictEqual(await en(), []);
+  assert.strictEqual((await stored(p)).segs[2].en, 'EN on parle de la facturation');
+  assert.strictEqual(await p.eval(`localStorage.getItem('souffleur.en')`), null);
   await p.close();
 });
 

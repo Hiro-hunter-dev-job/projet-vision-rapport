@@ -89,6 +89,16 @@ input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10
   .doc h3{break-after:avoid}.doc tr,.doc li{break-inside:avoid}
 }
 @media(max-width:760px){.seg{grid-template-columns:64px 44px minmax(0,1fr) auto}}
+/* Volet anglais : chaque phrase a sa traduction en face, à droite. Sur un écran étroit, elle passe sous la phrase. */
+#live.wide{max-width:1500px}
+#b-tren.on{background:var(--moi);border-color:var(--moi);color:#fff}
+#tr.two .seg{grid-template-columns:84px 52px minmax(0,1fr) auto minmax(0,1fr)}
+#tr.two .ed{grid-column:3/5}
+.seg .en{border-left:1px solid var(--line);padding-left:14px}.seg .en.wait{color:var(--mut)}
+.cols{font-size:13px;font-weight:700;color:var(--mut)}.cols .edit{visibility:hidden}
+.cols button{min-height:30px;font-size:13px;padding:0 10px;margin-left:8px}
+#enMsg{font-weight:400;margin-left:8px}#enMsg.bad{color:var(--bad);font-weight:600}
+@media(max-width:820px){#tr.two .seg{grid-template-columns:64px 44px minmax(0,1fr) auto}#tr.two .ed{grid-column:3/-1}#tr.two .seg .en{grid-column:3/-1;border:0;padding:0;color:var(--mut)}#cols{display:none}}
 </style>
 </head>
 <body>
@@ -125,13 +135,15 @@ input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10
       <button id="b-new" title="Efface cette discussion pour de bon">Réinitialiser</button>
       <div class="hintline" id="micNote">Le micro marche dans Chrome ou Edge, sur Mac comme sur Windows. Ici, tape les phrases dans la case sous la transcription.</div>
     </div>
-    <div class="thead"><h2 id="t-title">Transcription</h2><button id="b-clean" class="hide" title="Claude relit la transcription : ponctuation et mots mal entendus. Le texte d'origine est gardé.">Nettoyer la transcription</button><button id="b-orig" class="hide">Revenir au texte d'origine</button><button id="b-copyt">Copier</button><button id="b-dlt">Télécharger</button></div>
+    <div class="thead"><h2 id="t-title">Transcription</h2><button id="b-clean" class="hide" title="Claude relit la transcription : ponctuation et mots mal entendus. Le texte d'origine est gardé.">Nettoyer la transcription</button><button id="b-orig" class="hide">Revenir au texte d'origine</button><button id="b-tren" title="Ouvre à droite un volet avec la traduction anglaise de chaque phrase. Tant qu'il est ouvert, les phrases sont envoyées à Claude au fur et à mesure.">Traduire en anglais</button><button id="b-copyt">Copier</button><button id="b-dlt">Télécharger</button></div>
     <p id="tmsg" class="hide" role="status"></p>
     <div class="people"><label for="f-people">Personnes à distance (prénoms séparés par des virgules)</label><input id="f-people" autocomplete="off" placeholder="Par exemple : Martin, Julie">
       <small>L'application ne reconnaît pas les voix. Avec un seul prénom, les lignes « Autre » prennent ce prénom. Avec plusieurs, touche l'étiquette d'une ligne pour choisir qui a parlé.</small></div>
     <div class="people"><label for="f-terms">Mots à connaître (noms, sigles, termes du métier, séparés par des virgules)</label><input id="f-terms" autocomplete="off" placeholder="Par exemple : Karim, Sky-Transcript, clôture annuelle">
       <small>Claude écrit ces mots correctement quand il nettoie la transcription et rédige le rapport. La liste sert à toutes les discussions.</small></div>
-    <div class="tr" id="tr"><div id="segs"></div>
+    <div class="tr" id="tr">
+      <div class="seg cols hide" id="cols"><span></span><span></span><span>Français</span><span class="edit">✎</span><span class="en">English<span id="enMsg" role="status"></span><button id="b-enretry" class="hide">Réessayer</button></span></div>
+      <div id="segs"></div>
       <div class="seg partial hide" id="partial"><span class="who">…</span><time>…</time><span id="partialTxt"></span></div>
       <p class="empty" id="trEmpty"></p></div>
     <form class="add" id="addForm"><input id="addIn" placeholder="Ajouter une phrase à la main…" autocomplete="off"><button>Ajouter</button></form>
@@ -162,7 +174,7 @@ const WHO={moi:'Moi',autre:'Autre'};
 /* ---- État, gardé dans le navigateur pour que la discussion reste après un rechargement ---- */
 const KEY='souffleur.session',ARCH='souffleur.archive.';
 const S={title:'',startedAt:0,elapsed:0,segs:[],report:'',reportEn:'',people:[],running:false,t0:0,partial:'',listening:false,micWait:false,busy:false};
-let sample=null,dict=null,sid=0,tick=null;
+let sample=null,sampleReady=false,dict=null,sid=0,tick=null;
 const PLEIN="Attention : le navigateur n'a plus de place pour garder la discussion. Télécharge la transcription, puis supprime d'anciennes discussions.";
 const names=t=>[...new Set(String(t).split(/[,;\n]/).map(x=>x.trim().slice(0,30)).filter(Boolean))].slice(0,12);
 const snapshot=()=>({title:S.title,startedAt:S.startedAt,elapsed:S.elapsed,segs:S.segs,report:S.report,reportEn:S.reportEn,people:S.people});
@@ -173,14 +185,14 @@ function load(d){blank();if(!d||!d.startedAt)return false;
   S.title=String(d.title||'');S.startedAt=+d.startedAt;S.elapsed=+d.elapsed||0;
   S.segs=Array.isArray(d.segs)?d.segs.filter(s=>s&&typeof s.text==='string'):[];
   S.report=String(d.report||'');S.reportEn=String(d.reportEn||'');S.people=names(Array.isArray(d.people)?d.people.join(','):'');
-  sid=S.segs.reduce((a,s)=>Math.max(a,+s.id||0),0);S.segs.forEach(s=>{if(!(+s.id>0))s.id=++sid;if(s.name!=null)s.name=String(s.name);if(s.orig!=null)s.orig=String(s.orig)});
+  sid=S.segs.reduce((a,s)=>Math.max(a,+s.id||0),0);S.segs.forEach(s=>{if(!(+s.id>0))s.id=++sid;if(s.name!=null)s.name=String(s.name);if(s.orig!=null)s.orig=String(s.orig);if(s.en!=null)s.en=String(s.en)});
   S.elapsed=Math.max(S.elapsed,S.segs.length?+S.segs[S.segs.length-1].at||0:0);return true}
 try{load(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){blank()}
 const elapsed=()=>S.running?Date.now()-S.t0:S.elapsed;
 
 /* ---- Les deux fonctions fournies par claude-local.js : Claude (rapport) et le micro ---- */
 const use=n=>(window.claude&&window.claude.use)?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null);
-use('sample').then(s=>{sample=s});
+use('sample').then(s=>{sample=s;sampleReady=true;enSoon()});
 use('dictation').then(d=>{dict=d;if(!d)return;
   const NOTE="Le micro écrit ce qu'il entend. À savoir : la reconnaissance vocale du navigateur envoie l'audio au service de Google (Chrome) ou de Microsoft (Edge).";
   const AIDE=" Pour avoir aussi la voix des personnes en visio (indispensable avec un casque), clique sur « Capter aussi la voix des autres », choisis l'onglet de la visio ou l'écran entier, et coche « Partager aussi l'audio ».";
@@ -271,7 +283,8 @@ $('#histList').addEventListener('click',e=>{const row=e.target.closest('[data-k]
 /* ---- Transcription ---- */
 // L'étiquette d'une ligne : un prénom choisi à la main, sinon Moi / Autre. Avec un seul prénom saisi, « Autre » prend ce prénom.
 const lab=s=>s.name||(s.sp==='autre'&&S.people.length===1?S.people[0]:WHO[s.sp])||'';
-const segHtml=s=>`<div class="seg ${s.name?'autre':s.sp||''}" data-id="${s.id}"><button class="who" data-who title="Changer qui parle">${esc(lab(s)||'—')}</button><time>${fmt(s.at)}</time><span class="txt"${s.orig!=null?' title="Avant nettoyage : '+esc(s.orig)+'"':''}>${esc(s.text)}</span><button class="edit" data-edit title="Corriger ou supprimer cette phrase" aria-label="Corriger ou supprimer cette phrase">✎</button></div>`;
+const segHtml=s=>`<div class="seg ${s.name?'autre':s.sp||''}" data-id="${s.id}"><button class="who" data-who title="Changer qui parle">${esc(lab(s)||'—')}</button><time>${fmt(s.at)}</time><span class="txt"${s.orig!=null?' title="Avant nettoyage : '+esc(s.orig)+'"':''}>${esc(s.text)}</span><button class="edit" data-edit title="Corriger ou supprimer cette phrase" aria-label="Corriger ou supprimer cette phrase">✎</button>${enOn?enHtml(s):''}</div>`;
+const enHtml=s=>`<span class="en${s.en==null?' wait':''}" lang="en">${esc(s.en==null?'…':s.en||'—')}</span>`;
 const segBox=id=>$('#segs').querySelector('[data-id="'+id+'"]');
 /* On suit la dernière phrase seulement si on était déjà en bas de page : remonter pour relire ne fait pas sauter l'écran. */
 const de=document.documentElement;
@@ -282,7 +295,7 @@ function renderPartial(){follow(()=>{$('#partialTxt').textContent=S.partial;$('#
 function renderTr(){$('#segs').innerHTML=S.segs.map(segHtml).join('');renderPartial()}
 function hear(text,speaker){text=String(text).trim();if(!text||!S.running)return;
   const s={id:++sid,sp:WHO[speaker]?speaker:null,text,at:elapsed()};S.segs.push(s);save();
-  follow(()=>{$('#segs').insertAdjacentHTML('beforeend',segHtml(s));$('#partialTxt').textContent=S.partial;$('#partial').classList.toggle('hide',!S.partial);emptyNote()})}
+  follow(()=>{$('#segs').insertAdjacentHTML('beforeend',segHtml(s));$('#partialTxt').textContent=S.partial;$('#partial').classList.toggle('hide',!S.partial);emptyNote()});enSoon()}
 $('#addForm').addEventListener('submit',e=>{e.preventDefault();hear($('#addIn').value);$('#addIn').value=''});
 $('#f-people').addEventListener('change',e=>{S.people=names(e.target.value);e.target.value=S.people.join(', ');save();renderTr()});
 $('#tr').addEventListener('click',e=>{const row=e.target.closest('[data-id]');if(!row)return;const s=S.segs.find(x=>x.id===+row.dataset.id);if(!s)return;
@@ -298,7 +311,7 @@ $('#tr').addEventListener('click',e=>{const row=e.target.closest('[data-id]');if
   if(e.target.closest('[data-del]')){if(!twice(e.target.closest('[data-del]'),'Cliquer encore pour supprimer'))return;
     S.segs.splice(S.segs.indexOf(s),1);save();row.remove();emptyNote();cleanUI()}});
 $('#tr').addEventListener('submit',e=>{const f=e.target.closest('.ed');if(!f)return;e.preventDefault();const row=f.closest('[data-id]'),s=S.segs.find(x=>x.id===+row.dataset.id);if(!s)return;
-  const t=f.querySelector('input').value.trim();if(t){s.text=t;save()}row.outerHTML=segHtml(s)});
+  const t=f.querySelector('input').value.trim();if(t&&t!==s.text){s.text=t;delete s.en;save();enSoon()}row.outerHTML=segHtml(s)});
 $('#tr').addEventListener('keydown',e=>{if(e.key!=='Escape')return;const row=e.target.closest('.seg.editing'),s=row&&S.segs.find(x=>x.id===+row.dataset.id);if(s)row.outerHTML=segHtml(s)});
 /* ---- Nettoyer la transcription : Claude remet la ponctuation et corrige les mots mal entendus, seulement sur demande ---- */
 // Les mots à connaître servent à toutes les discussions : ils sont gardés à part.
@@ -342,15 +355,58 @@ ${lot.map((s,k)=>(k+1)+'| '+s.text.replace(/\s+/g,' ')).join('\n')}`,()=>{});
         // Garde-fous : ligne absente, phrase modifiée ou supprimée entre-temps, texte trop allongé ou trop raccourci (réécriture ou résumé) : on garde ce qu'on avait.
         if(!t||t===s.text||s.text!==sent[k]||!S.segs.includes(s))return;
         if(t.length>s.text.length*1.5+20||t.length<s.text.length*0.6-5)return;
-        if(s.orig==null)s.orig=s.text;s.text=t;changed++;
+        if(s.orig==null)s.orig=s.text;s.text=t;delete s.en;changed++;
         const row=segBox(s.id);if(row&&!row.classList.contains('editing'))row.outerHTML=segHtml(s)});
       save();done+=lot.length}
     tmsg(changed?'Nettoyage terminé : '+changed+' phrase'+(changed>1?'s corrigées':' corrigée')+". Survole une phrase pour voir son texte d'origine.":'Nettoyage terminé : rien à corriger.')}
   catch(e){if(S.startedAt===id)tmsg(e.message+(changed?' Le début de la transcription a déjà été nettoyé.':''),true)}
-  finally{S.busy=false;cleanUI();renderReport()}}
+  finally{S.busy=false;cleanUI();renderReport();enSoon()}}
 $('#b-clean').addEventListener('click',cleanTr);
 $('#b-orig').addEventListener('click',e=>{if(S.busy||!twice(e.currentTarget,"Cliquer encore pour revenir au texte d'origine"))return;
-  S.segs.forEach(s=>{if(s.orig!=null){s.text=s.orig;delete s.orig}});save();renderTr();cleanUI();tmsg("Texte d'origine rétabli.")});
+  S.segs.forEach(s=>{if(s.orig!=null){s.text=s.orig;delete s.orig;delete s.en}});save();renderTr();cleanUI();tmsg("Texte d'origine rétabli.");enSoon()});
+/* ---- Volet anglais : la traduction de chaque phrase, en face, au fur et à mesure ---- */
+// Le choix est retenu d'une discussion à l'autre. Volet fermé, rien n'est envoyé.
+const ENKEY='souffleur.en',ENLOT=60,ENGAP=5000; // pendant l'enregistrement, une demande toutes les 5 secondes au plus : les phrases arrivées entre-temps partent ensemble
+let enOn=false;try{enOn=localStorage.getItem(ENKEY)==='1'}catch(e){}
+let enBusy=false,enTimer=null,enFails=0,enLast=0,enHalt=false;
+function enMsg(t,bad){const m=$('#enMsg');m.textContent=t||'';m.classList.toggle('bad',!!bad);$('#b-enretry').classList.toggle('hide',!enHalt)}
+function enUI(){const b=$('#b-tren');b.classList.toggle('on',enOn);b.textContent=enOn?'Traduction anglaise : fermer':'Traduire en anglais';
+  $('#tr').classList.toggle('two',enOn);$('#live').classList.toggle('wide',enOn);$('#cols').classList.toggle('hide',!enOn)}
+function enSoon(){if(!enOn||enHalt||enBusy||enTimer||!sampleReady)return;
+  enTimer=setTimeout(()=>{enTimer=null;enPump()},Math.max(300,S.running?enLast+ENGAP-Date.now():0))}
+async function enPump(){if(!enOn||enHalt||enBusy||!S.startedAt)return;
+  const todo=S.segs.filter(s=>s.en==null);if(!todo.length)return;
+  const id=S.startedAt,lot=todo.slice(0,ENLOT),sent=lot.map(s=>s.text),first=S.segs.indexOf(lot[0]),flat=s=>s.text.replace(/\s+/g,' ');
+  const ctx=S.segs.slice(Math.max(0,first-3),first).map(flat);
+  enBusy=true;enLast=Date.now();enMsg(todo.length>ENLOT?'traduction… ('+todo.length+' phrases restantes)':'traduction…');
+  try{const out=await ask(`Tu traduis en anglais la transcription automatique d'une discussion, ligne par ligne.
+
+Règles :
+- Traduis fidèlement, dans un anglais naturel, sans rien ajouter, résumer ni commenter.
+- La reconnaissance vocale fait des erreurs de mots : traduis ce que la personne a manifestement voulu dire.
+- Une phrase peut continuer sur la ligne suivante : traduis chaque ligne à sa place, sans déplacer de texte d'une ligne à l'autre.
+- Ne traduis pas les noms propres. Une ligne déjà en anglais est recopiée telle quelle.${termsLine()}
+
+Réponds avec exactement le même nombre de lignes, dans le même ordre, au même format « numéro| texte », et rien d'autre.
+${ctx.length?'\nLignes précédentes, pour le contexte seulement (ne les traduis pas) :\n'+ctx.join('\n')+'\n':''}
+Lignes :
+${lot.map((s,k)=>(k+1)+'| '+flat(s)).join('\n')}`,()=>{});
+    if(S.startedAt===id){ // sinon on a changé de discussion pendant que Claude écrivait
+      const got=new Map();for(const l of out.split('\n')){const m=l.match(/^\s*(\d+)\s*\|\s?(.*)$/);if(m)got.set(+m[1],m[2].trim())}
+      if(!got.size)throw new Error("Claude n'a pas répondu au bon format.");
+      follow(()=>lot.forEach((s,k)=>{if(s.text!==sent[k]||!S.segs.includes(s))return; // phrase corrigée ou supprimée entre-temps
+        s.en=got.get(k+1)||''; // ligne oubliée par Claude : un tiret, on ne redemande pas sans fin
+        const row=segBox(s.id),c=row&&row.querySelector('.en');if(c){c.textContent=s.en||'—';c.classList.remove('wait')}}));
+      save()}
+    enFails=0;enMsg('')}
+  catch(e){if(S.startedAt===id&&++enFails>=3){enHalt=true;enMsg(e.message+' Traduction arrêtée.',true)}
+    else{enMsg(e.message+' Nouvel essai dans 20 secondes.',true);enBusy=false;enTimer=setTimeout(()=>{enTimer=null;enPump()},20000);return}}
+  finally{enBusy=false}
+  enSoon()}
+$('#b-tren').addEventListener('click',()=>{enOn=!enOn;try{enOn?localStorage.setItem(ENKEY,'1'):localStorage.removeItem(ENKEY)}catch(e){}
+  enHalt=false;enFails=0;enMsg('');enUI();renderTr();enSoon()});
+$('#b-enretry').addEventListener('click',()=>{enHalt=false;enFails=0;enMsg('');enSoon()});
+const asTextEn=()=>S.segs.filter(s=>s.en).map(s=>`[${fmt(s.at)}] ${lab(s)?lab(s)+' : ':''}${s.en}`).join('\n');
 const asText=()=>S.segs.map(s=>`[${fmt(s.at)}] ${lab(s)?lab(s)+' : ':''}${s.text}`).join('\n');
 const headLine=()=>`${S.title||'Discussion'} · ${new Date(S.startedAt).toLocaleDateString('fr-FR')} ${new Date(S.startedAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} · durée ${fmt(elapsed())} · ${S.segs.length} phrase${S.segs.length>1?'s':''}`;
 
@@ -363,7 +419,7 @@ function render(){const has=!!S.startedAt;
   $('#b-visio').classList.toggle('hide',!dict||!dict.canVisio||!S.running);$('#b-hp').classList.toggle('hide',!dict||!dict.canRaw||!S.running);$('#micNote').classList.toggle('hide',!S.running);
   $('#t-title').textContent=S.title||'Transcription';$('#f-people').value=S.people.join(', ');if(!has)renderHist();
   $('#status').textContent=!has?"Écrit toute la discussion en direct, la garde, puis en fait le rapport en français et en anglais.":S.running?'Enregistrement en cours'+(S.title?' : '+S.title:''):'Enregistrement arrêté'+(S.title?' : '+S.title:'')+'. La transcription reste ici tant que tu ne cliques pas sur « Réinitialiser ».';
-  micUI();renderTr();cleanUI()}
+  micUI();enUI();renderTr();cleanUI();enSoon()}
 
 /* ---- Copier, télécharger ---- */
 function flash(b,t){const o=b.dataset.o||(b.dataset.o=b.textContent);b.textContent=t;setTimeout(()=>{b.textContent=o},1600)}
@@ -372,7 +428,7 @@ function dlBtn(sel,name,get){$(sel).addEventListener('click',e=>{const txt=get()
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+txt],{type:'text/plain;charset=utf-8'}));
   a.download=name()+'.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)})}
 const fileBase=k=>(k+'-'+(S.title||'discussion')+'-'+new Date(S.startedAt||Date.now()).toISOString().slice(0,10)).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-const transcriptFile=()=>S.segs.length?headLine()+'\n\n'+asText():'';
+const transcriptFile=()=>S.segs.length?headLine()+'\n\n'+asText()+(enOn&&S.segs.some(s=>s.en)?'\n\n\n# English version\n\n'+asTextEn():''):'';
 const reportFile=()=>S.report?headLine()+'\n\n'+S.report+(S.reportEn?'\n\n\n# English version\n\n'+S.reportEn:''):'';
 copyBtn('#b-copyt',transcriptFile);dlBtn('#b-dlt',()=>fileBase('transcription'),transcriptFile);
 copyBtn('#b-copy',reportFile);dlBtn('#b-dl',()=>fileBase('rapport'),reportFile);

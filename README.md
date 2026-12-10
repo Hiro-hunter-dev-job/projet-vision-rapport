@@ -35,9 +35,10 @@ Changer de port : `PORT=5000 npm start` (Mac) ou `set PORT=5000 && npm start` (W
 5. **Dire qui parle** : toucher l'étiquette d'une ligne (—, Moi, Autre). Pour nommer les personnes à distance, écrire leurs prénoms dans « Personnes à distance » : avec un seul prénom, les lignes « Autre » le prennent ; avec plusieurs, ils s'ajoutent aux choix de l'étiquette.
 6. **Corriger une phrase** : le crayon au bout de la ligne permet de réécrire le texte ou de supprimer la phrase.
 7. **Mots à connaître** : écrire dans cette case les noms propres, sigles et termes du métier. Claude les écrit correctement dans le nettoyage et le rapport. La liste sert à toutes les discussions.
-8. **À la fin** : « Arrêter l'enregistrement ». Si le texte est brouillon, « Nettoyer la transcription » : Claude remet la ponctuation et corrige les mots mal entendus, sans rien ajouter ; le texte d'origine est gardé (« Revenir au texte d'origine »).
-9. **Le rapport** : « Faire le rapport », puis « Traduire en anglais ». Rien n'est envoyé à Claude avant un clic sur « Nettoyer », « Faire le rapport » ou « Traduire ».
-10. **Garder** : « Copier » ou « Télécharger » la transcription et le rapport (fichiers texte), ou « Imprimer / PDF » pour le rapport mis en page (choisir « Enregistrer au format PDF » dans la fenêtre du navigateur ; c'est la langue affichée qui sort).
+8. **Traduction en face** : « Traduire en anglais », au-dessus de la transcription, ouvre à droite un volet où chaque phrase est traduite en anglais au fur et à mesure. Tant que le volet est ouvert, les phrases sont envoyées à Claude ; le bouton le referme.
+9. **À la fin** : « Arrêter l'enregistrement ». Si le texte est brouillon, « Nettoyer la transcription » : Claude remet la ponctuation et corrige les mots mal entendus, sans rien ajouter ; le texte d'origine est gardé (« Revenir au texte d'origine »).
+10. **Le rapport** : « Faire le rapport », puis « Traduire en anglais ». Rien n'est envoyé à Claude avant un clic sur « Nettoyer », « Faire le rapport » ou « Traduire ».
+11. **Garder** : « Copier » ou « Télécharger » la transcription et le rapport (fichiers texte), ou « Imprimer / PDF » pour le rapport mis en page (choisir « Enregistrer au format PDF » dans la fenêtre du navigateur ; c'est la langue affichée qui sort).
 
 Le rapport contient, dans cet ordre : En bref, Participants, Décisions, Actions à faire (tableau Qui / Quoi / Pour quand), Points abordés par thème, Questions en suspens, et À vérifier quand un passage de la transcription est douteux. Les onglets Français / English passent d'une langue à l'autre.
 
@@ -53,7 +54,7 @@ La discussion reste affichée, même après un rechargement de la page ou un red
 - **Le micro envoie l'audio chez Google (Chrome) ou Microsoft (Edge)** : c'est la reconnaissance vocale du navigateur qui écrit les phrases. Il écrit tout ce qu'il entend, y compris les conversations voisines. Pour un échange vraiment confidentiel, taper les phrases.
 - **Si le micro n'écrit plus** (internet coupé, micro retiré) : un bandeau rouge s'affiche en bas de l'écran et le titre de l'onglet commence par ⚠. L'écoute repart toute seule quand le service revient.
 - Le son lui-même n'est pas enregistré : seul le texte est gardé.
-- La transcription est gardée dans le navigateur (sur cet ordinateur, dans ce navigateur seulement). Elle n'est envoyée à Claude (Anthropic) que pour le nettoyage, le rapport et la traduction, à ta demande.
+- La transcription est gardée dans le navigateur (sur cet ordinateur, dans ce navigateur seulement). Elle n'est envoyée à Claude (Anthropic) que pour le nettoyage, le rapport et la traduction, à ta demande. Volet anglais ouvert, chaque phrase part chez Claude dès qu'elle est écrite.
 - Le serveur n'écoute que sur cet ordinateur (127.0.0.1) et refuse les appels venus d'un autre site.
 - La page ne demande plus de confirmer que les participants sont prévenus (choix de l'utilisateur, 8 décembre 2026). La loi, elle, n'a pas changé : en France, capter les paroles de quelqu'un sans son accord est puni par l'article 226-1 du Code pénal. Prévenir les personnes reste à la charge de celui qui enregistre.
 
@@ -79,5 +80,6 @@ La discussion reste affichée, même après un rechargement de la page ou un red
 - Quand deux personnes parlent en même temps, la phrase va à celle dont le son domine.
 - L'application ne reconnaît pas les voix : entre plusieurs personnes à distance, c'est à toi d'attribuer les phrases.
 - Le nettoyage travaille ligne par ligne : une phrase coupée en deux lignes par la reconnaissance vocale peut recevoir une ponctuation maladroite, à reprendre avec le crayon.
+- Le volet anglais fait une demande à Claude toutes les 5 secondes au plus pendant l'enregistrement : la traduction arrive quelques secondes après la phrase. Ce que cela consomme de l'abonnement Claude sur une longue réunion n'a pas été mesuré.
 - Le mode haut-parleur ouvre bien le micro sans réduction du bruit (testé), mais son effet réel sur une voix de téléphone n'a pas été mesuré.
 - Jamais essayé en conditions réelles : le partage du son d'une vraie visio, le Mac, et une vraie réunion d'une heure au micro (voir le chapitre 9 de la documentation technique).
